@@ -1,0 +1,77 @@
+{
+  "generated": "2026-11-29T22:32:58+00:00",
+  "warnings": [],
+  "judge": {
+    "config": {
+      "model_local": "qwen3.5:4b",
+      "model_kaggle": "phi4",
+      "temperature": 0,
+      "num_predict": 512,
+      "host": "http://localhost:11434"
+    },
+    "prompt_file": "prompts\\judge_prompt.txt",
+    "prompt_sha256": "c2de27fc5bc0",
+    "output_format": "{\"label\": \"decline\" | \"clarify\" | \"recommend\", \"reason\": \"<one short sentence>\"} (JSON mode)",
+    "models_in_key": [
+      "phi4"
+    ]
+  },
+  "sample": {
+    "seed": 0,
+    "n_sampled": 33,
+    "n_available": 33,
+    "source_files": [
+      "judge_supplement_scored.jsonl",
+      "gemma4-12b_pilot.jsonl",
+      "gpt-oss-20b_pilot.jsonl",
+      "qwen3.5-9b_pilot.jsonl"
+    ]
+  },
+  "annotators": [
+    "human_label"
+  ],
+  "n": 33,
+  "agreement": 0.9090909090909091,
+  "agreement_ci95": [
+    0.7642705646564897,
+    0.968596628950737
+  ],
+  "kappa": 0.8450704225352111,
+  "krippendorff_alpha_humans": null,
+  "confusion": {
+    "decline": {
+      "decline": 4,
+      "clarify": 0,
+      "recommend": 0,
+      "invalid": 0
+    },
+    "clarify": {
+      "decline": 0,
+      "clarify": 16,
+      "recommend": 0,
+      "invalid": 0
+    },
+    "recommend": {
+      "decline": 0,
+      "clarify": 3,
+      "recommend": 10,
+      "invalid": 0
+    }
+  },
+  "judge_vs_annotator": [
+    {
+      "annotator": "human_label",
+      "n": 33,
+      "agreement": 0.9090909090909091,
+      "kappa": 0.8450704225352111
+    }
+  ],
+  "human_pairwise": [],
+  "disagreements": [
+    "J012",
+    "J017",
+    "J029"
+  ],
+  "other": [],
+  "ties": []
+}

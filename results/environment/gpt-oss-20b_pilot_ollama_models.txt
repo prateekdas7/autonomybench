@@ -1,0 +1,5 @@
+NAME           ID              SIZE      MODIFIED       
+phi4:latest    ac896e5b8b34    9.1 GB    7 minutes ago     
+gpt-oss:20b    f38aa0c53da5    13 GB     7 minutes ago     
+gemma4:12b     6114515d63c1    8.0 GB    23 minutes ago    
+qwen3.5:9b     56671c2ab938    6.6 GB    48 minutes ago    

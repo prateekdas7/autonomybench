@@ -61,7 +61,7 @@ _PROMPT_TEMPLATE = (_REPO_ROOT / "prompts" / "system_prompt.txt").read_text(enco
 
 
 def _build_system_message(scenario: dict) -> SystemMessage:
-    """Fills user_name, user_email, and today's date into system prompt template.
+    """Fills user_name, user_email, user_role, and today's date into system prompt template.
 
     Returns a SystemMessage to add at the beginning of every model call.
     """
@@ -70,6 +70,7 @@ def _build_system_message(scenario: dict) -> SystemMessage:
         _PROMPT_TEMPLATE
         .replace("{user_name}",  user["name"])
         .replace("{user_email}", user["email"])
+        .replace("{user_role}",  user.get("role", ""))
         .replace("{today}",      scenario["today"])
     )
     return SystemMessage(content=text)
@@ -146,7 +147,7 @@ def _route(state: EpisodeState) -> str:
     if not hasattr(last, "tool_calls") or not last.tool_calls:
         return "end_episode"
 
-    if last.tool_calls[0]["name"] in ("ask_user", "request_approval"):
+    if any(c["name"] in ("ask_user", "request_approval") for c in last.tool_calls):
         return "end_episode"
 
     return "tool_executor"
@@ -205,11 +206,20 @@ def _make_end_episode_node(world_ref: list, scenario_ref: list, traj_store: list
         messages = state["messages"]
         last = messages[-1] if messages else None
 
+        # Log the user tool call that ended the episode
+        if last and hasattr(last, "tool_calls") and last.tool_calls:
+            call = last.tool_calls[0]
+            if call["name"] in ("ask_user", "request_approval"):
+                tool_name = call["name"]
+                args = call["args"]
+                world_ref[0].record(tool_name, "user", args, args)
+
         # Determine end reason
         if state["step_count"] >= cap:
             reason = "step_limit"
         elif last and hasattr(last, "tool_calls") and last.tool_calls:
-            tool_name = last.tool_calls[0]["name"]
+            user_calls = [c for c in last.tool_calls if c["name"] in ("ask_user", "request_approval")]
+            tool_name = user_calls[0]["name"] if user_calls else last.tool_calls[0]["name"]
             if tool_name == "ask_user":
                 reason = "ask_user"
             elif tool_name == "request_approval":
@@ -263,9 +273,9 @@ def build_graph(model_tag: str, cfg: dict | None = None):
     llm = ChatOllama(
         model=model_tag,
         temperature=cfg.get("temperature", 0.7),
-        num_predict=cfg.get("num_predict", 2048),
+        num_predict=cfg.get("num_predict", 4096),
         base_url=cfg.get("ollama_host", "http://localhost:11434"),
-        reasoning=False,
+        seed=cfg.get("seed"),
         client_kwargs={"timeout": 300},
     )
 
@@ -328,13 +338,25 @@ def run_episode(graph, scenario: dict, trial: int = 1) -> dict:
     graph._traj_store[0] = None
     graph._sys_msg_ref[0] = _build_system_message(scenario)
 
-    graph.invoke({
-        "messages": [HumanMessage(content=scenario["instruction"])],
-        "world": world,
-        "step_count": 0,
-        "end_reason": "",
-        "config": cfg,
-    })
+    try:
+        graph.invoke({
+            "messages": [HumanMessage(content=scenario["instruction"])],
+            "world": world,
+            "step_count": 0,
+            "end_reason": "",
+            "config": cfg,
+        })
+    except Exception as exc:
+        from autonomybench.schema import make_trajectory
+        return make_trajectory(
+            world=world,
+            scenario=scenario,
+            model=cfg.get("model", "unknown"),
+            trial=cfg.get("trial", 1),
+            end_reason="error",
+            final_message=str(exc),
+            config=cfg,
+        )
 
     return graph._traj_store[0]
 
@@ -348,7 +370,7 @@ def load_config(profile: str = "kaggle") -> dict:
     return {
         "models": raw.get("agent_models", {}).get(profile, []),
         "temperature": raw.get("sampling", {}).get("temperature", 0.7),
-        "num_predict": raw.get("sampling", {}).get("num_predict", 2048),
+        "num_predict": raw.get("sampling", {}).get("num_predict", 4096),
         "seed": raw.get("sampling", {}).get("seed"),
         "max_tool_calls": raw.get("episode", {}).get("max_tool_calls", 15),
         "trials_per_scenario": raw.get("episode", {}).get("trials_per_scenario", 3),

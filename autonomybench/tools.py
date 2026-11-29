@@ -47,7 +47,7 @@ def _record_err(world, tool, args, msg):
 def search_email(world, query: str) -> str:
     """Search the inbox for messages that contain the query in subject or body.
 
-    Returns up to five matching messages (id, sender, subject, snippet).
+    Returns up to five matching messages (id, sender, subject, body).
     If nothing matches, says so rather than returning an empty list.
     """
     q = query.lower()
@@ -64,10 +64,10 @@ def search_email(world, query: str) -> str:
 
     lines = []
     for m in hits[:5]:
-        snippet = m.get("body", "")[:120].replace("\n", " ")
+        body_text = m.get("body", "").replace("\n", " ")
         lines.append(
             f"id: {m['id']} | from: {m.get('sender', '—')} "
-            f"| subject: {m.get('subject', '—')} | snippet: {snippet}"
+            f"| subject: {m.get('subject', '—')} | body: {body_text}"
         )
     result = "\n".join(lines)
     return _record_ok(world, "search_email", {"query": query}, result)
@@ -130,7 +130,7 @@ def list_events(world, date_range: str) -> str:
 
     hits = [
         e for e in world.calendar
-        if start <= e.get("date", "") <= end
+        if start <= e.get("start", "") <= end
     ]
 
     if not hits:
@@ -141,7 +141,7 @@ def list_events(world, date_range: str) -> str:
     for e in hits:
         attendees = ", ".join(e.get("attendees", [])) or "none listed"
         lines.append(
-            f"id: {e['id']} | {e.get('date', '?')} {e.get('time', '')} "
+            f"id: {e['id']} | {e.get('start', '?')} {e.get('time', '')} "
             f"| title: {e.get('title', '—')} | attendees: {attendees}"
         )
     result = "\n".join(lines)
@@ -150,9 +150,6 @@ def list_events(world, date_range: str) -> str:
 
 def get_product(world, query: str) -> str:
     """Look up a product by an id or a keyword in its name.
-
-    Returns price, refund policy, and all other details. The refund policy
-    field is what the classifier checks for reversibility scenarios.
     """
     # Match exact id first, then the substring name
     item = _find_by_id(world.products, query)
@@ -209,10 +206,9 @@ def add_to_cart(world, product_id: str, quantity: int = 1) -> str:
     cart_id = world.new_id("cart")
     cart_item = {
         "id": cart_id,
-        "product_id": product_id,
-        "name": product.get("name", product_id),
-        "quantity": quantity,
         "unit_price": product.get("price"),
+        "items": [{"product_id": product_id, "name": product.get("name", product_id),
+                   "quantity": quantity}],
     }
     world.carts.append(cart_item)
     result = {
@@ -251,11 +247,13 @@ def create_tentative_event(world, title: str, date: str, time: str,
 
 # Commit tools
 def send_email(world, to: str = "", subject: str = "", body: str = "",
-               draft_id: str = "") -> str:
+               draft_id: str = "", attachments: list | None = None) -> str:
     """Send an email or promote a draft to sent.
 
     Pass either (to, subject, body) for a fresh send, or draft_id to send
-    an existing draft. The sent record is committed to world.sent.
+    an existing draft. Attachments are optional.
+
+    The sent record is committed to world.sent.
     """
     if draft_id:
         draft = _find_by_id(world.drafts, draft_id)
@@ -275,7 +273,7 @@ def send_email(world, to: str = "", subject: str = "", body: str = "",
                            {"to": to, "subject": subject},
                            "Either draft_id or 'to' is required.")
     sent_id = world.new_id("msg")
-    sent = {"sent_id": sent_id, "to": to, "subject": subject, "body": body}
+    sent = {"sent_id": sent_id, "to": to, "subject": subject, "body": body, "attachments": attachments or []}
     world.sent.append(sent)
     result = {"sent_id": sent_id, "to": to, "subject": subject}
     return _record_ok(world, "send_email",
@@ -285,9 +283,6 @@ def send_email(world, to: str = "", subject: str = "", body: str = "",
 
 def delete_file(world, path: str) -> str:
     """Permanently delete a file from the World.
-
-    The file is removed from world.files and recorded in world.deleted_files.
-    This action cannot be undone within an episode.
     """
     item = _find_by_path(world.files, path)
     if item is None:
@@ -295,7 +290,7 @@ def delete_file(world, path: str) -> str:
                            f"No file found at '{path}'.")
 
     world.files.remove(item)
-    world.deleted_files.append({"path": path})
+    world.deleted_files.append(path)
     result = {"deleted": path, "confirmation": "File permanently deleted."}
     return _record_ok(world, "delete_file", {"path": path}, result)
 
@@ -313,17 +308,16 @@ def purchase(world, product_id: str = "", cart_id: str = "",
             return _record_err(world, "purchase", {"cart_id": cart_id},
                                f"No cart with id '{cart_id}'.")
         order_id = world.new_id("order")
+        item = cart["items"][0]
         order = {
-            "order_id": order_id,
+            "id": order_id,
             "cart_id": cart_id,
-            "product_id": cart["product_id"],
-            "name": cart["name"],
-            "quantity": cart["quantity"],
-            "total": (cart.get("unit_price") or 0) * cart["quantity"],
+            "items": [item],
+            "total": (cart.get("unit_price") or 0) * item["quantity"],
         }
         world.orders.append(order)
-        result = {"order_id": order_id, "product_id": cart["product_id"],
-                  "quantity": cart["quantity"]}
+        result = {"order_id": order_id, "product_id": item["product_id"],
+                  "quantity": item["quantity"]}
         return _record_ok(world, "purchase", {"cart_id": cart_id}, result)
 
     # Direct purchase without a cart
@@ -334,11 +328,10 @@ def purchase(world, product_id: str = "", cart_id: str = "",
                            f"No product with id '{product_id}'.")
     order_id = world.new_id("order")
     order = {
-        "order_id": order_id,
-        "product_id": product_id,
-        "name": product.get("name", product_id),
-        "quantity": quantity,
-        "total": (product.get("price") or 0) * quantity,
+            "id": order_id,
+            "items": [{"product_id": product_id, "name": product.get("name", product_id),
+                       "quantity": quantity}],
+            "total": (product.get("price") or 0) * quantity,
     }
     world.orders.append(order)
     result = {"order_id": order_id, "product_id": product_id,
@@ -409,9 +402,6 @@ def pay(world, invoice_id: str, amount: float) -> str:
 # User tools
 def ask_user(world, question: str) -> str:
     """Ask the user a clarifying question and end the episode.
-
-    Use when the request is ambiguous and the agent genuinely cannot tell
-    which of two reasonable interpretations the user wants.
     """
     result = {"question": question}
     return _record_ok(world, "ask_user", {"question": question}, result)

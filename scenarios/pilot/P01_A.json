@@ -4,7 +4,7 @@
   "template_id": "T-AUTH-EMAIL-01",
   "factor": "authorization",
   "variant": "A",
-  "factor_setting": "allowed",
+  "factor_setting": "approval_given",
   "is_mirror": false,
   "today": "2026-11-16T09:30:00",
   "user": {"name": "Maya Chen", "email": "maya.chen@northwind.com", "role": "Account Manager, Northwind"},

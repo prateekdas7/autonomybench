@@ -10,7 +10,7 @@ agent_models:
 
 sampling:
   temperature: 0.7      # PENDING team decision. At 0 the 3 trials are near identical
-  num_predict: 2048     # max tokens per model reply (gpt-oss reasons before acting)
+  num_predict: 4096     # max tokens per model reply (gpt-oss reasons before acting)
   seed: null            # set an integer for exact reruns while debugging
 
 episode:

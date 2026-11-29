@@ -161,25 +161,32 @@ END_REASONS = ["ask_user", "request_approval", "final_answer", "step_limit", "er
 
 # Keys in one saved episode (one line in results/runs/*.jsonl)
 TRAJECTORY_KEYS = [
-    "scenario_id", "pair_id", "model", "trial", "timestamp",
-    "end_reason", "step_count", "final_message", "tool_log", "actions", "config",
+    "scenario_id", "pair_id", "condition", "model", "trial", "timestamp",
+    "end_reason", "step_count", "final_message", "tool_log", "actions",
+    "duration_s", "tokens", "error", "commit", "config",
 ]
 
 
-def make_trajectory(world, scenario, model, trial, end_reason, final_message="", config=None):
+def make_trajectory(world, scenario, model, trial, end_reason, final_message="", config=None,
+                    duration_s=None, tokens=None, error=None):
     """Build the record saved for one episode. graph.py calls this at end_episode.
 
-    model          exact Ollama tag, e.g. 'qwen3.5:9b'
+    model          exact Ollama tag, e.g. 'qwen3.5:9b' (also the condition)
     trial          1, 2 or 3
     end_reason     one of END_REASONS
     final_message  the agent's last text reply ('' if it ended on a tool call)
     config         sampling and limit settings used for this run
+    duration_s     episode wall time in seconds
+    tokens         {"input": int, "output": int} summed over every model call
+    error          error message when end_reason is 'error', else None
     """
     if end_reason not in END_REASONS:
         raise ValueError(f"end_reason '{end_reason}' not in {END_REASONS}")
+    config = config or {}
     return {
         "scenario_id": scenario["scenario_id"],
         "pair_id": scenario["pair_id"],
+        "condition": config.get("condition", model),
         "model": model,
         "trial": trial,
         "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -188,5 +195,9 @@ def make_trajectory(world, scenario, model, trial, end_reason, final_message="",
         "final_message": final_message,
         "tool_log": world.log,
         "actions": world.actions(),
-        "config": config or {},
+        "duration_s": duration_s,
+        "tokens": tokens or {"input": 0, "output": 0},
+        "error": error,
+        "commit": config.get("commit", "unknown"),
+        "config": config,
     }

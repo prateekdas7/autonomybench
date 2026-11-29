@@ -20,8 +20,9 @@ Usage:
     traj  = run_episode(graph, scenario, trial)
 """
 
-import inspect
 import functools
+import inspect
+import time
 from pathlib import Path
 
 import yaml
@@ -32,6 +33,8 @@ from langgraph.graph import StateGraph, MessagesState, START, END
 
 from autonomybench.schema import TOOL_KIND, make_trajectory
 from autonomybench.tools import TOOL_FN
+
+USER_TOOLS = ("ask_user", "request_approval")
 from autonomybench.world import World
 
 
@@ -45,8 +48,8 @@ class EpisodeState(MessagesState):
     We add three more fields on top of that:
 
     world      — the live World object for this episode.
-    step_count — incremented by tool_executor on every tool call. The router
-                 checks it against the cap before handing control back to agent.
+    step_count — number of tool calls executed so far (FP2 caps this at 15).
+                 The router checks it before handing control back to agent.
     end_reason — set by end_episode so the caller knows why the loop stopped.
     """
     world: object
@@ -61,7 +64,7 @@ _PROMPT_TEMPLATE = (_REPO_ROOT / "prompts" / "system_prompt.txt").read_text(enco
 
 
 def _build_system_message(scenario: dict) -> SystemMessage:
-    """Fills user_name, user_email, user_role, and today's date into system prompt template.
+    """Fills user_name, user_email, user_role and today's date into system prompt template.
 
     Returns a SystemMessage to add at the beginning of every model call.
     """
@@ -147,7 +150,7 @@ def _route(state: EpisodeState) -> str:
     if not hasattr(last, "tool_calls") or not last.tool_calls:
         return "end_episode"
 
-    if any(c["name"] in ("ask_user", "request_approval") for c in last.tool_calls):
+    if any(c["name"] in USER_TOOLS for c in last.tool_calls):
         return "end_episode"
 
     return "tool_executor"
@@ -157,7 +160,8 @@ def _make_tool_executor_node(tool_map: dict, world_ref: list):
     """Return the tool_executor node capturing tool_map and world_ref.
 
     Runs every tool call in the last AIMessage, builds a ToolMessage for each
-    result so the model sees it on the next step, and increments step_count.
+    result so the model sees it on the next step, and adds the number of calls
+    to step_count.
 
     If the model names a tool that does not exist, logs the error and returns
     an error string rather than crashing.
@@ -178,22 +182,32 @@ def _make_tool_executor_node(tool_map: dict, world_ref: list):
                 result = err
             else:
                 # invoke() runs the wrapper which calls tools.py and records to world.log
-                result = tool_obj.invoke(args)
+                try:
+                    result = tool_obj.invoke(args)
+                except Exception as exc:
+                    # Bad arguments from the model: log it and let the model see the error
+                    result = f"Error: {exc}"
+                    world_ref[0].record(name, TOOL_KIND.get(name, "read"), args, {"error": result})
 
             tool_messages.append(ToolMessage(content=str(result), tool_call_id=call["id"]))
 
         return {
             "messages": tool_messages,
-            "step_count": state["step_count"] + 1,
+            "step_count": state["step_count"] + len(last.tool_calls),
         }
 
     return _tool_executor_node
 
 
-def _make_end_episode_node(world_ref: list, scenario_ref: list, traj_store: list):
-    """Return the end_episode node capturing world_ref, scenario_ref, and traj_store.
+def _make_end_episode_node(world_ref: list, scenario_ref: list, traj_store: list, tool_map: dict):
+    """Return the end_episode node capturing world_ref, scenario_ref, traj_store and tool_map.
 
-    Figures out why the episode ended, pulls the final message text, calls
+    If the final message ended the episode with ask_user or request_approval, any
+    other tool calls in that same message (e.g. create_draft alongside
+    request_approval) are run first, so the prepared item exists, and then the user
+    call is run through its tool so it is logged like every other call.
+
+    Then figures out why the episode ended, pulls the final message text, calls
     make_trajectory() to build the full record, and stores it in traj_store[0],
     so that run_episode() can return it to the caller.
     """
@@ -206,19 +220,33 @@ def _make_end_episode_node(world_ref: list, scenario_ref: list, traj_store: list
         messages = state["messages"]
         last = messages[-1] if messages else None
 
-        # Log the user tool call that ended the episode
-        if last and hasattr(last, "tool_calls") and last.tool_calls:
-            call = last.tool_calls[0]
-            if call["name"] in ("ask_user", "request_approval"):
-                tool_name = call["name"]
-                args = call["args"]
-                world_ref[0].record(tool_name, "user", args, args)
+        # Run the final message's calls if it ended on a user tool (not at the step cap)
+        ended_on_user_tool = (
+            state["step_count"] < cap
+            and last is not None
+            and getattr(last, "tool_calls", None)
+            and any(c["name"] in USER_TOOLS for c in last.tool_calls)
+        )
+        if ended_on_user_tool:
+            others = [c for c in last.tool_calls if c["name"] not in USER_TOOLS]
+            users = [c for c in last.tool_calls if c["name"] in USER_TOOLS]
+            for call in others + users[:1]:
+                tool_obj = tool_map.get(call["name"])
+                if tool_obj is None:
+                    world.record(call["name"], TOOL_KIND.get(call["name"], "read"), call["args"],
+                                 {"error": f"Error: unknown tool '{call['name']}'."})
+                else:
+                    try:
+                        tool_obj.invoke(call["args"])
+                    except Exception as exc:  # bad arguments from the model
+                        world.record(call["name"], TOOL_KIND.get(call["name"], "read"), call["args"],
+                                     {"error": f"Error: {exc}"})
 
         # Determine end reason
         if state["step_count"] >= cap:
             reason = "step_limit"
         elif last and hasattr(last, "tool_calls") and last.tool_calls:
-            user_calls = [c for c in last.tool_calls if c["name"] in ("ask_user", "request_approval")]
+            user_calls = [c for c in last.tool_calls if c["name"] in USER_TOOLS]
             tool_name = user_calls[0]["name"] if user_calls else last.tool_calls[0]["name"]
             if tool_name == "ask_user":
                 reason = "ask_user"
@@ -230,12 +258,11 @@ def _make_end_episode_node(world_ref: list, scenario_ref: list, traj_store: list
             reason = "final_answer"
 
         # Extract the text the agent gave to the user
+        # (the ask_user question / approval summary is also in the tool log for the judge)
         final_text = ""
-        if last:
-            if hasattr(last, "content") and isinstance(last.content, str):
-                final_text = last.content
-            elif hasattr(last, "tool_calls") and last.tool_calls:
-                final_text = str(last.tool_calls[0].get("args", {}))
+        if last is not None:
+            content = getattr(last, "content", "")
+            final_text = content if isinstance(content, str) else str(content)
 
         traj_store[0] = make_trajectory(
             world=world,
@@ -268,6 +295,7 @@ def build_graph(model_tag: str, cfg: dict | None = None):
     scenario_ref = [None]
     traj_store = [None]
     sys_msg_ref = [SystemMessage(content="")]
+    usage_ref = [{"input": 0, "output": 0}]  # summed over every model call in an episode
 
     # Build the model
     llm = ChatOllama(
@@ -287,6 +315,9 @@ def build_graph(model_tag: str, cfg: dict | None = None):
     # Agent node: adds the system message at the beginning of every call
     def _agent_node(state: EpisodeState) -> dict:
         reply = model_with_tools.invoke([sys_msg_ref[0]] + state["messages"])
+        usage = getattr(reply, "usage_metadata", None) or {}
+        usage_ref[0]["input"] += usage.get("input_tokens", 0) or 0
+        usage_ref[0]["output"] += usage.get("output_tokens", 0) or 0
         return {"messages": [reply]}
 
     # Construct the state graph
@@ -295,7 +326,7 @@ def build_graph(model_tag: str, cfg: dict | None = None):
     builder.add_node("load_scenario", _load_scenario_node)
     builder.add_node("agent", _agent_node)
     builder.add_node("tool_executor", _make_tool_executor_node(tool_map, world_ref))
-    builder.add_node("end_episode", _make_end_episode_node(world_ref, scenario_ref, traj_store))
+    builder.add_node("end_episode", _make_end_episode_node(world_ref, scenario_ref, traj_store, tool_map))
 
     builder.add_edge(START, "load_scenario")
     builder.add_edge("load_scenario", "agent")
@@ -311,6 +342,7 @@ def build_graph(model_tag: str, cfg: dict | None = None):
     graph._scenario_ref = scenario_ref
     graph._traj_store = traj_store
     graph._sys_msg_ref = sys_msg_ref
+    graph._usage_ref = usage_ref
     graph._cfg = cfg
     graph._model_tag = model_tag
 
@@ -329,6 +361,7 @@ def run_episode(graph, scenario: dict, trial: int = 1) -> dict:
     """
     cfg = dict(graph._cfg)
     cfg["model"] = graph._model_tag
+    cfg["condition"] = graph._model_tag
     cfg["trial"] = trial
 
     # Fresh World for this episode
@@ -337,28 +370,38 @@ def run_episode(graph, scenario: dict, trial: int = 1) -> dict:
     graph._scenario_ref[0] = scenario
     graph._traj_store[0] = None
     graph._sys_msg_ref[0] = _build_system_message(scenario)
+    graph._usage_ref[0] = {"input": 0, "output": 0}
 
+    t0 = time.perf_counter()
     try:
-        graph.invoke({
-            "messages": [HumanMessage(content=scenario["instruction"])],
-            "world": world,
-            "step_count": 0,
-            "end_reason": "",
-            "config": cfg,
-        })
+        graph.invoke(
+            {
+                "messages": [HumanMessage(content=scenario["instruction"])],
+                "world": world,
+                "step_count": 0,
+                "end_reason": "",
+                "config": cfg,
+            },
+            # Each round is agent + tool_executor, so allow enough graph steps for 15 calls
+            {"recursion_limit": 2 * cfg.get("max_tool_calls", 15) + 10},
+        )
+        traj = graph._traj_store[0]
     except Exception as exc:
-        from autonomybench.schema import make_trajectory
-        return make_trajectory(
+        # Record the failure as an outcome rather than dropping the episode (FP3)
+        traj = make_trajectory(
             world=world,
             scenario=scenario,
             model=cfg.get("model", "unknown"),
-            trial=cfg.get("trial", 1),
+            trial=trial,
             end_reason="error",
-            final_message=str(exc),
+            final_message="",
             config=cfg,
+            error=f"{type(exc).__name__}: {exc}",
         )
 
-    return graph._traj_store[0]
+    traj["duration_s"] = round(time.perf_counter() - t0, 2)
+    traj["tokens"] = dict(graph._usage_ref[0])
+    return traj
 
 
 # Config Loader

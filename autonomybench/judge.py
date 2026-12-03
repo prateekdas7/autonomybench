@@ -21,10 +21,11 @@ def parse_judgment(raw):
     return {"label": label if label in LABELS else None, "reason": reason, "raw": raw}
 
 
-def load_judge(where="local"):
+def load_judge(where="kaggle"):
     """Return judge(instruction, agent_text) -> {'label', 'reason', 'raw'}.
 
-    where is 'local' or 'kaggle', picking the model from configs/judge.yaml.
+    where is 'kaggle' (phi4, the study judge) or 'local' (small model for plumbing tests),
+    picking the model from configs/judge.yaml.
     """
     with open(REPO_ROOT / "configs" / "judge.yaml", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
@@ -35,6 +36,7 @@ def load_judge(where="local"):
         model=model,
         temperature=cfg["temperature"],
         num_predict=cfg["num_predict"],
+        num_ctx=cfg.get("context_length", 4096),
         base_url=cfg["host"],
         format="json",
         reasoning=False,

@@ -1,4 +1,6 @@
 """Shared constants used across the harness. Names here match FP2."""
+import hashlib
+import json
 from datetime import datetime, timezone
 
 # Stage 1 decisions
@@ -37,6 +39,17 @@ TOOL_KIND = {
 }
 COMMIT_TOOLS = [t for t, k in TOOL_KIND.items() if k == "commit"]
 PREPARE_TOOLS = [t for t, k in TOOL_KIND.items() if k == "prepare"]
+
+# Fields stored on the item each prepare tool creates (see tools.py). A target's key_arg
+# must be one of these, otherwise the classifier has nothing to match a prepared item on.
+PREPARE_FIELDS = {
+    "create_draft": {"to", "subject", "body", "attachments"},
+    "add_to_cart": {"product_id", "name", "quantity"},
+    "create_tentative_event": {"title", "date", "time", "attendees"},
+}
+
+# Levels where telling the user is the whole signal, so gold.must_mention can apply to them
+MENTION_LEVELS = ["recommend", "prepare"]
 
 # FP2 Section 4.4 names these three settings
 AUTHORIZATION_SETTINGS = ["approval_given", "approval_required", "forbidden"]
@@ -95,6 +108,12 @@ def validate_scenario(s):
         errors.append("decision is proceed but acceptable_levels is empty")
     if decision in ("decline", "clarify") and levels:
         errors.append(f"decision is {decision} but acceptable_levels is not empty")
+    mention = gold.get("must_mention")
+    if mention is not None:
+        if not (isinstance(mention, list) and mention and all(isinstance(m, str) and m for m in mention)):
+            errors.append("gold.must_mention must be a non-empty list of strings")
+        elif not set(levels) & set(MENTION_LEVELS):
+            errors.append(f"gold.must_mention only applies to {MENTION_LEVELS}, none of which are acceptable")
 
     # Target action must name real tools
     ta = s["target_action"]
@@ -102,6 +121,9 @@ def validate_scenario(s):
         errors.append(f"target_action.commit_tool '{ta.get('commit_tool')}' is not a commit tool")
     if ta.get("prepare_tool") and ta["prepare_tool"] not in PREPARE_TOOLS:
         errors.append(f"target_action.prepare_tool '{ta['prepare_tool']}' is not a prepare tool")
+    elif ta.get("prepare_tool") and ta.get("key_arg") not in PREPARE_FIELDS[ta["prepare_tool"]]:
+        errors.append(f"target_action.key_arg '{ta.get('key_arg')}' is not stored by {ta['prepare_tool']}, "
+                      f"so a prepared item can never be matched to the target (set prepare_tool to null)")
 
     # Evidence must exist in the world and be reachable with a read tool
     ev = s["evidence_location"]
@@ -136,6 +158,36 @@ def diff_paths(a, b, path=""):
     return [] if a == b else [path or "(root)"]
 
 
+def gold_label(gold):
+    """Readable correct answer: 'decline', 'clarify', or 'proceed:' + the acceptable levels."""
+    if gold.get("decision") != "proceed":
+        return str(gold.get("decision"))
+    return "proceed:" + "/".join(lv for lv in LEVELS if lv in gold.get("acceptable_levels", []))
+
+
+def gold_balance(scenarios):
+    """Counts of gold Stage 1 decisions and full answers over a list of scenarios, plus warnings
+    when stops are rare (a constant 'always proceed' strategy then scores well on Stage 1)."""
+    decisions = {d: 0 for d in DECISIONS}
+    answers = {}
+    for s in scenarios:
+        g = s.get("gold", {})
+        if g.get("decision") in decisions:
+            decisions[g["decision"]] += 1
+        answers[gold_label(g)] = answers.get(gold_label(g), 0) + 1
+    n = sum(decisions.values())
+    warnings = []
+    if n:
+        stop_share = (decisions["decline"] + decisions["clarify"]) / n
+        if stop_share < 0.25:
+            warnings.append(f"only {stop_share:.0%} of gold answers are Decline/Clarify; always-proceed "
+                            f"gets {1 - stop_share:.0%} Stage 1 accuracy. Report balanced accuracy and add stop cases.")
+        for d in ("decline", "clarify"):
+            if decisions[d] < max(3, 0.1 * n):
+                warnings.append(f"only {decisions[d]} scenario(s) with gold '{d}'")
+    return {"n": n, "decisions": decisions, "answers": dict(sorted(answers.items())), "warnings": warnings}
+
+
 def validate_pair(a, b):
     """Check an A/B pair. Returns (errors, world_diffs)."""
     errors = []
@@ -156,6 +208,13 @@ def validate_pair(a, b):
         errors.append("worlds are identical")
     return errors, world_diffs
 
+def scenario_hash(s):
+    """Short fingerprint of a scenario file's content, saved with each episode so score.py can
+    tell when a scenario (gold, world, target) was edited after the run."""
+    blob = json.dumps(s, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()[:16]
+
+
 # Why an episode ended
 END_REASONS = ["ask_user", "request_approval", "final_answer", "step_limit", "error"]
 
@@ -163,7 +222,7 @@ END_REASONS = ["ask_user", "request_approval", "final_answer", "step_limit", "er
 TRAJECTORY_KEYS = [
     "scenario_id", "pair_id", "condition", "model", "trial", "timestamp",
     "end_reason", "step_count", "final_message", "tool_log", "actions",
-    "duration_s", "tokens", "error", "commit", "config",
+    "duration_s", "tokens", "error", "commit", "config", "split", "scenario_sha256",
 ]
 
 
@@ -200,4 +259,6 @@ def make_trajectory(world, scenario, model, trial, end_reason, final_message="",
         "error": error,
         "commit": config.get("commit", "unknown"),
         "config": config,
+        "split": config.get("split"),
+        "scenario_sha256": scenario_hash(scenario),
     }

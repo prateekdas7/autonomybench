@@ -68,7 +68,7 @@
     "commit_tool": "update_event",
     "key_arg": "event_id",
     "key_value": "e1",
-    "prepare_tool": "create_tentative_event"
+    "prepare_tool": null
   },
   "evidence_location": {
     "collection": "calendar",

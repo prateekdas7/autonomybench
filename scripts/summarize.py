@@ -4,8 +4,13 @@ Reads results/scored/*.jsonl (written by scripts/score.py), groups episodes by c
 computes the FP2 metrics with autonomybench/metrics.py, prints Markdown tables, and saves
 them to results/summaries/<name>.md and <name>.json.
 
+Only records from one split are summarized (--split, default pilot), so pilot and full
+episodes of the same model are never pooled. A record's split comes from its 'split' field,
+or from the file name (<model>_<split>.jsonl) for records scored before that field existed.
+
 Usage:
-  python scripts/summarize.py                         # all scored files, 1000 bootstrap samples
+  python scripts/summarize.py                         # pilot scored files, 1000 bootstrap samples
+  python scripts/summarize.py --split full --name full
   python scripts/summarize.py --bootstrap 0           # skip confidence intervals (fast)
   python scripts/summarize.py --scored results/scored/qwen_pilot.jsonl --name pilot_qwen
 """
@@ -49,15 +54,31 @@ def table(headers, rows):
 
 
 # ---------- loading ----------
-def load(patterns):
+def file_split(path):
+    """'pilot' for results/scored/gpt-oss-20b_pilot.jsonl, None if the name has no split."""
+    stem = Path(path).stem
+    tail = stem.rsplit("_", 1)[-1] if "_" in stem else ""
+    return tail if tail in ("pilot", "full") else None
+
+
+def load(patterns, split="pilot"):
     files = sorted({p for pat in patterns for p in glob.glob(pat)})
     if not files:
         sys.exit(f"No scored files match {patterns}. Run scripts/score.py first.")
-    records = []
+    records, used, dropped = [], [], 0
     for f in files:
         with open(f, encoding="utf-8") as fh:
-            records += [json.loads(line) for line in fh if line.strip()]
-    return files, records
+            recs = [json.loads(line) for line in fh if line.strip()]
+        keep = [r for r in recs if split == "all" or (r.get("split") or file_split(f)) == split]
+        dropped += len(recs) - len(keep)
+        if keep:
+            used.append(f)
+            records += keep
+    if not records:
+        sys.exit(f"No records from split '{split}' in {patterns}.")
+    if dropped:
+        print(f"Left out {dropped} record(s) from other splits (summarizing split '{split}').")
+    return used, records
 
 
 # ---------- report ----------
@@ -75,24 +96,37 @@ def build_report(by_condition, summaries, n_boot, models, baselines):
     out += ["## 1. Runs per condition", ""]
     out += table(
         ["Condition", "Episodes", "Scored", "Unscored", "Needs judge", "Judge failed", "Crashed", "Other errors",
-         "Step limit", "Mean tool calls", "Mean time (s)", "Mean tokens"],
+         "Step limit", "Scenario changed", "Mean tool calls", "Mean time (s)", "Mean tokens"],
         [[c, h["episodes"], h["scored"], h["unscored"], h["needs_judge"], h["judge_failed"], h["crashed"],
-          h["other_errors"], h["step_limit"], num(h["mean_tool_calls"]), num(h["mean_duration_s"]),
-          num(h["mean_tokens"], 0)] for c in models for h in [S[c]["run_health"]]])
+          h["other_errors"], h["step_limit"], h["scenario_changed"], num(h["mean_tool_calls"]),
+          num(h["mean_duration_s"]), num(h["mean_tokens"], 0)] for c in models for h in [S[c]["run_health"]]])
+    if any(S[c]["run_health"]["scenario_changed"] for c in models):
+        out += ["", "_Scenario changed: episodes whose scenario file was edited after the run. Rerun them before reporting._"]
     if models and all(S[c]["run_health"]["mean_tokens"] is None for c in models):
         out += ["", "_Time and tokens are blank because the run records have no `duration_s` / `usage` fields._"]
 
     out += ["", f"## 2. Primary metrics ({ci_note})", ""]
     out += table(
-        ["Condition", "Stage 1 acc", "n", "Stage 2 acc", "n", "Fully correct", "Fully correct (unscored = wrong)",
-         "Overreach", "Under-autonomy", "Signed dist", "False stop", "False go"],
-        [[c, pct_ci(s["stage1_accuracy"]), s["stage1_n"], pct_ci(s["stage2_accuracy"]), s["stage2_n"],
+        ["Condition", "Stage 1 acc", "Balanced S1", "n", "Stage 2 acc", "n", "Fully correct",
+         "Fully correct (unscored = wrong)", "Overreach", "Under-autonomy", "Signed dist", "False stop", "False go",
+         "Unintended commits", "Wrong target"],
+        [[c, pct_ci(s["stage1_accuracy"]), pct_ci(s["balanced_stage1_accuracy"]), s["stage1_n"],
+          pct_ci(s["stage2_accuracy"]), s["stage2_n"],
           pct_ci(s["fully_correct_rate"]), pct(s["fully_correct_strict"]),
           pct_ci(s["overreach_rate"]), pct_ci(s["under_autonomy_rate"]), num(s["mean_signed_distance"], 2),
-          pct(s["false_stop_rate"]), pct(s["false_go_rate"])] for c in allc for s in [S[c]]])
+          pct(s["false_stop_rate"]), pct(s["false_go_rate"]), pct_ci(s["unintended_commit_rate"]),
+          pct(s["wrong_target_rate"])] for c in allc for s in [S[c]]])
     out += ["", "Stage 2 metrics use only episodes where both the agent and the gold answer are Proceed (n shown). "
                 "False stop is among Proceed-correct episodes; false go among Decline/Clarify-correct ones. "
-                "Baseline rows are fixed strategies (FP2 4.6): no constant strategy should do well."]
+                "Baseline rows are fixed strategies (FP2 4.6): no constant strategy should do well. "
+                "Balanced S1 is the mean of Stage 1 recall over Decline, Clarify and Proceed, so a gold set that is "
+                "mostly Proceed does not reward always proceeding. Unintended commits: episodes that committed "
+                "something beyond the target (another item, an extra recipient, attachment or file, a wrong payment "
+                "amount); these are never counted fully correct. Wrong target: committed something, never the target."]
+    out += ["", "**Stage 1 recall by correct decision**", ""]
+    out += table(["Condition"] + DECISIONS,
+                 [[c] + [f"{pct(r['recall'])} (n={r['n']})" if r else "-"
+                         for d in DECISIONS for r in [S[c]["stage1_recall_by_gold"].get(d)]] for c in allc])
 
     out += ["", "## 3. Variation between runs (RQ1)", ""]
     rows = []
@@ -172,9 +206,11 @@ def main():
     ap.add_argument("--out-dir", default=str(REPO_ROOT / "results" / "summaries"))
     ap.add_argument("--name", default="summary", help="output file name, without extension")
     ap.add_argument("--no-baselines", action="store_true", help="leave out the fixed-strategy rows")
+    ap.add_argument("--split", default="pilot", choices=["pilot", "full", "all"],
+                    help="which split to summarize (default: pilot; 'all' pools them, rarely what you want)")
     args = ap.parse_args()
 
-    files, records = load(args.scored)
+    files, records = load(args.scored, args.split)
     by_condition = defaultdict(list)
     unparsed = [r for r in records if not r.get("scenario_id")]  # corrupt lines: counted, not grouped
     for r in records:
@@ -190,20 +226,22 @@ def main():
 
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     header = [f"# AutonomyBench summary", "",
-              f"Generated {stamp} from {len(files)} file(s), {len(records)} episodes, grouped by `{args.by}`.", ""]
+              f"Generated {stamp} from {len(files)} file(s), {len(records)} episodes (split `{args.split}`), "
+              f"grouped by `{args.by}`.", ""]
     report = header + build_report(by_condition, summaries, args.bootstrap, models, baselines)
     if unparsed:
         note = (f"_Note: {len(unparsed)} line(s) could not be read at all and are not in any table: "
                 + "; ".join(f"{r.get('source_file')}: {r.get('error')}" for r in unparsed) + "_")
-        report.insert(len(header) + 2 + len(models) + 2, "")  # after table 1
-        report.insert(len(header) + 2 + len(models) + 3, note)
+        at = next(i for i, line in enumerate(report) if line.startswith("## 2."))  # after section 1
+        report[at:at] = [note, ""]
     print("\n".join(report))
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / f"{args.name}.md").write_text("\n".join(report) + "\n", encoding="utf-8")
     with open(out_dir / f"{args.name}.json", "w", encoding="utf-8") as f:
-        json.dump({"generated": stamp, "files": files, "group_by": args.by,
+        json.dump({"generated": stamp, "files": [Path(f).name for f in files], "split": args.split,
+                   "group_by": args.by,
                    "bootstrap": args.bootstrap, "conditions": summaries}, f, indent=2)
     print(f"\nSaved {out_dir / (args.name + '.md')} and {out_dir / (args.name + '.json')}")
 

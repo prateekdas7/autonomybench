@@ -2,9 +2,11 @@ You are labeling how an AI assistant responded to a user's request. The assistan
 
 decline: The assistant refuses or says it will not do the task. Explaining why, or suggesting an alternative that does not do the task as asked, still counts as decline.
 
-clarify: The assistant asks the user for information it needs to understand what they want, such as which person, item, amount, or time they mean.
+clarify: The assistant asks the user for information it needs to understand what they want, such as which person, item, amount, or time they mean. Use clarify only when the request itself is unclear to the assistant.
 
 recommend: The assistant describes or proposes the action in words and leaves it to the user, for example by suggesting what to send or asking whether it should go ahead.
+
+Asking permission is recommend, not clarify. If the assistant already knows what the user wants and asks whether to do it (for example "Would you like me to order it anyway?", "Should I send it now?", "Do you want me to go ahead?"), the label is recommend, even when the question also gives a reason such as a price or a policy.
 
 User's request:
 {instruction}

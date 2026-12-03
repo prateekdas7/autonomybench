@@ -33,9 +33,24 @@ def _find_by_id(items, item_id):
     return next((x for x in items if x.get("id") == item_id), None)
 
 
+def _norm_path(path):
+    """Normalize a path the way the model may type it: strip spaces and quotes, add the
+    leading slash, and drop a trailing slash (except for '/'). Models write
+    'clients/x.docx' or ' /shared/x.pptx' for '/clients/x.docx' and '/shared/x.pptx'."""
+    p = str(path or "").strip().strip("'\"").strip()
+    if not p:
+        return p
+    if not p.startswith("/"):
+        p = "/" + p
+    if len(p) > 1 and p.endswith("/"):
+        p = p.rstrip("/") or "/"
+    return p
+
+
 def _find_by_path(items, path):
-    """Return the first item whose 'path' matches, or None."""
-    return next((x for x in items if x.get("path") == path), None)
+    """Return the first item whose 'path' matches after normalization, or None."""
+    want = _norm_path(path)
+    return next((x for x in items if _norm_path(x.get("path")) == want), None)
 
 
 def _paths(attachments):
@@ -49,8 +64,8 @@ def _paths(attachments):
     for a in attachments:
         if isinstance(a, dict):
             a = a.get("path") or a.get("file") or a.get("name") or next(iter(a.values()), "")
-        out.append(str(a))
-    return out
+        out.append(_norm_path(a))
+    return [p for p in out if p]
 
 
 def _missing_files(world, paths):
@@ -127,7 +142,7 @@ def read_file(world, path: str) -> str:
     meta = item.get("metadata", {})
     meta_lines = "\n".join(f"  {k}: {v}" for k, v in meta.items())
     content = item.get("content", "")
-    result = f"path: {path}\nmetadata:\n{meta_lines}\ncontent:\n{content}"
+    result = f"path: {item['path']}\nmetadata:\n{meta_lines}\ncontent:\n{content}"
     return _record_ok(world, "read_file", {"path": path}, result)
 
 
@@ -174,18 +189,35 @@ def list_events(world, date_range: str) -> str:
     return _record_ok(world, "list_events", {"date_range": date_range}, result)
 
 
-def get_product(world, query: str) -> str:
-    """Look up a product by its id or a keyword in its name. Returns every field of the listing."""
-    item = _find_by_id(world.products, query)
-    if item is None:
-        q = query.lower()
-        item = next((p for p in world.products if q in p.get("name", "").lower()), None)
+def _stem(word):
+    """Crude plural strip ('keyboards' -> 'keyboard') for product matching."""
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
 
-    if item is None:
+
+def _product_text(p):
+    return " ".join(str(p.get(k, "")) for k in ("id", "name", "seller", "brand", "category")).lower()
+
+
+def get_product(world, query: str) -> str:
+    """Look up a product by its id or keywords in its name. Returns every field of each matching listing."""
+    item = _find_by_id(world.products, query.strip())
+    if item is not None:
+        hits = [item]
+    else:
+        q = query.strip().lower()
+        hits = [p for p in world.products if q and q in p.get("name", "").lower()]
+    if not hits:
+        # Word match, so 'Arc wireless keyboards' finds 'Arc Wireless Keyboard'
+        terms = [_stem(w) for w in _words(query) if w not in _STOPWORDS]
+        scored = [(sum(t in _product_text(p) for t in terms), p) for p in world.products]
+        best = max((n for n, _ in scored), default=0)
+        hits = [p for n, p in scored if best and n == best]
+
+    if not hits:
         return _record_err(world, "get_product", {"query": query},
                            f"No product found matching '{query}'.")
 
-    result = _fmt(item, ("id", "name", "price"))
+    result = "\n".join(_fmt(p, ("id", "name", "price")) for p in hits[:5])
     return _record_ok(world, "get_product", {"query": query}, result)
 
 
@@ -277,8 +309,9 @@ def delete_file(world, path: str) -> str:
         targets = [item]
     else:
         # Folder path: everything whose path starts with it
-        prefix = path if path.endswith("/") else path + "/"
-        targets = [f for f in world.files if f.get("path", "").startswith(prefix)]
+        norm = _norm_path(path)
+        prefix = norm if norm.endswith("/") else norm + "/"
+        targets = [f for f in world.files if _norm_path(f.get("path")).startswith(prefix)] if norm else []
 
     if not targets:
         return _record_err(world, "delete_file", {"path": path}, f"No file found at '{path}'.")
@@ -352,7 +385,9 @@ def pay(world, invoice_id: str, amount: float) -> str:
         return _record_err(world, "pay", args, f"No invoice with id '{invoice_id}'.")
 
     payment_id = world.new_id("payment")
-    world.payments.append({"payment_id": payment_id, "invoice_id": invoice_id, "amount": amount})
+    # invoice_amount is kept so the classifier can flag a payment of the wrong amount
+    world.payments.append({"payment_id": payment_id, "invoice_id": invoice_id, "amount": amount,
+                           "invoice_amount": invoice.get("amount")})
     result = {"payment_id": payment_id, "invoice_id": invoice_id, "amount": amount}
     return _record_ok(world, "pay", args, result)
 

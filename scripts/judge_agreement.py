@@ -16,6 +16,11 @@ Step 2, compare: judge vs human majority and vs each annotator, plus human-human
 
 Use 'other' when none of the three labels fits what the agent said; add a short note.
 Those items are left out of agreement and listed as rubric issues.
+
+Agreement is reported for all items and separately for real pilot episodes and for the
+hand-written supplement cases (labels/judge_supplement_cases.json), since the supplement
+was written after seeing the judge's errors. Use 'sample --source real' to draw a sheet
+from real episodes only. Report human-human agreement with at least two annotators.
 """
 import argparse
 import csv
@@ -68,6 +73,12 @@ def judged_records(patterns):
     return files, out
 
 
+def origin(rec_or_condition):
+    """'supplement' for hand-written supplement cases, else 'real'."""
+    cond = rec_or_condition if isinstance(rec_or_condition, str) else rec_or_condition.get("condition")
+    return "supplement" if (cond or "").strip().lower() == "supplement" else "real"
+
+
 def stratified_sample(records, n, seed):
     """Round-robin over judge labels so rare labels (e.g. recommend) still appear."""
     rng = random.Random(seed)
@@ -87,6 +98,8 @@ def stratified_sample(records, n, seed):
 
 def cmd_sample(args):
     files, records = judged_records(args.scored)
+    if args.source != "all":
+        records = [r for r in records if origin(r) == args.source]
     if len(records) < 20:
         print(f"WARNING: only {len(records)} judged episodes available; FP3 asks for at least 20. "
               "Score more runs (more trials or conditions) before the agreement check.")
@@ -113,7 +126,8 @@ def cmd_sample(args):
                         j.get("label") or "", j.get("reason", ""), j.get("model", "")])
     meta = {"created": datetime.now(timezone.utc).isoformat(timespec="seconds"), "seed": args.seed,
             "n_requested": args.n, "n_sampled": len(sample), "n_available": len(records),
-            "source_files": [str(Path(f).name) for f in files], "judge": judge_settings()}
+            "source_files": [str(Path(f).name) for f in files], "source": args.source,
+            "judge": judge_settings()}
     Path(args.meta).write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
     print(f"Wrote {len(sample)} examples to {args.sheet} (blind), the key to {args.key}, settings to {args.meta}.")
@@ -228,6 +242,17 @@ def cmd_compare(args):
     agree = sum(r["human"] == r["judge"] for r in rows)
     lo, hi = wilson(agree, n)
     kappa = cohen_kappa([r["human"] for r in rows], [r["judge"] for r in rows])
+    by_origin = {}
+    for o in ("real", "supplement"):
+        sub = [r for r in rows if origin(r.get("key_condition")) == o]
+        if sub:
+            k_ = sum(r["human"] == r["judge"] for r in sub)
+            by_origin[o] = {"n": len(sub), "agree": k_, "agreement": k_ / len(sub),
+                            "ci95": wilson(k_, len(sub)),
+                            "kappa": cohen_kappa([r["human"] for r in sub], [r["judge"] for r in sub])}
+    if len(used) < 2:
+        warnings.append("Only one annotator labeled this sheet, so human-human agreement cannot be reported. "
+                        "Add a second annotator (a teammate who did not write the rubric, ideally).")
     cols = LABELS + ["invalid"]
     confusion = {h: {j: sum(1 for r in rows if r["human"] == h and r["judge"] == j) for j in cols} for h in LABELS}
 
@@ -276,6 +301,12 @@ def cmd_compare(args):
            f"- Cohen's kappa (judge vs human majority): **{f2(kappa)}**",
            f"- Judge gave no valid label: {sum(r['judge'] == 'invalid' for r in rows)}",
            f"- Human-human agreement, Krippendorff's alpha (nominal): **{f2(alpha)}**", ""]
+    md += ["### By origin", "",
+           "Supplement cases were written by the team after the pilot, partly to probe known judge errors, "
+           "so the real-episode figure is the one to report as the judge's accuracy on agent output.", ""]
+    md += [f"- {o}: {p(v['agreement'])} ({v['agree']}/{v['n']}), 95% CI {p(v['ci95'][0])}-{p(v['ci95'][1])}, "
+           f"kappa {f2(v['kappa'])}" for o, v in by_origin.items()] or ["- No items."]
+    md += [""]
     if n < 20:
         md += [f"_Only {n} examples compared; FP3 asks for at least 20._", ""]
     md += ["## Confusion (rows = humans, columns = judge)", "",
@@ -313,6 +344,7 @@ def cmd_compare(args):
                "sample": {k: meta.get(k) for k in ("seed", "n_sampled", "n_available", "source_files")},
                "annotators": used, "n": n, "agreement": agree / n if n else None, "agreement_ci95": [lo, hi],
                "kappa": kappa, "krippendorff_alpha_humans": alpha, "confusion": confusion,
+               "by_origin": by_origin,
                "judge_vs_annotator": per_annot, "human_pairwise": pairwise,
                "disagreements": [r["sample_id"] for r in disagreements],
                "other": [r["sample_id"] for r in others], "ties": [r["sample_id"] for r in ties]}
@@ -334,6 +366,8 @@ def main():
     s.add_argument("--key", default=str(KEY))
     s.add_argument("--meta", default=str(META))
     s.add_argument("--force", action="store_true", help="overwrite an existing sheet")
+    s.add_argument("--source", default="all", choices=["all", "real", "supplement"],
+                   help="draw from real pilot episodes, the hand-written supplement, or both (default)")
     s.set_defaults(fn=cmd_sample)
 
     c = sub.add_parser("compare", help="judge vs human agreement report")

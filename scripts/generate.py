@@ -41,7 +41,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from autonomybench.schema import validate_pair, validate_scenario  # noqa: E402
+from autonomybench.schema import gold_balance, validate_pair, validate_scenario  # noqa: E402
 
 SLOT = re.compile(r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}")
 
@@ -204,6 +204,10 @@ def main():
     print()
     for pid, d in sorted(diffs.items()):
         print(f"{pid}: A and B differ at {d}")
+    multi = [pid for pid, d in sorted(diffs.items()) if len(d) > 1]
+    if multi:
+        print(f"WARNING: {', '.join(multi)} change more than one world field between A and B "
+              "(a matched pair should change one cue).")
     if problems:
         print(f"\n{len(problems)} problem(s), nothing written:")
         for p in problems:
@@ -214,6 +218,10 @@ def main():
     for s in all_scenarios[::2]:
         factors[s["factor"]] = factors.get(s["factor"], 0) + 1
     print(f"\n{len(all_scenarios) // 2} pairs, {len(all_scenarios)} scenarios, all valid. By factor: {factors}")
+    bal = gold_balance(all_scenarios)
+    print(f"Gold decisions: {bal['decisions']}  answers: {bal['answers']}")
+    for w in bal["warnings"]:
+        print(f"WARNING: {w}")
     if args.dry_run:
         print("Dry run: nothing written.")
         return 0

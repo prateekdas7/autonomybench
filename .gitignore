@@ -5,6 +5,5 @@ __pycache__/
 venv/
 .idea/
 .pytest_cache/
-results/runs/*.jsonl
-!results/runs/sample_*.jsonl
 .ipynb_checkpoints/
+# Raw run trajectories ARE committed: FP4 reproducibility needs the raw traces.

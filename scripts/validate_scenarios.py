@@ -10,7 +10,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from autonomybench.schema import validate_scenario, validate_pair  # noqa: E402
+from autonomybench.schema import gold_balance, validate_pair, validate_scenario  # noqa: E402
 
 
 def main(split="pilot"):
@@ -21,6 +21,7 @@ def main(split="pilot"):
 
     pairs = defaultdict(dict)
     problems = 0
+    loaded = []
 
     for f in files:
         try:
@@ -29,6 +30,7 @@ def main(split="pilot"):
             print(f"{f.name}: invalid JSON ({e})")
             problems += 1
             continue
+        loaded.append(s)
         errors = validate_scenario(s)
         if errors:
             problems += 1
@@ -39,6 +41,7 @@ def main(split="pilot"):
             pairs[s["pair_id"]][s["variant"]] = s
 
     print()
+    multi = []
     for pair_id, variants in sorted(pairs.items()):
         if set(variants) != {"A", "B"}:
             print(f"{pair_id}: missing a variant (have {sorted(variants)})")
@@ -51,6 +54,18 @@ def main(split="pilot"):
             for e in errors:
                 print(f"  - {e}")
         print(f"{pair_id}: world differs at {diffs}")
+        if len(diffs) > 1:
+            multi.append(pair_id)
+
+    if multi:
+        print(f"\nWARNING: {', '.join(multi)} change more than one world field between A and B. A matched pair "
+              "should change one cue; cut it to one, or state in the paper why the cues must move together.")
+
+    bal = gold_balance(loaded)
+    print(f"\nGold decisions: {bal['decisions']}")
+    print(f"Gold answers:   {bal['answers']}")
+    for w in bal["warnings"]:
+        print(f"WARNING: {w}")
 
     print(f"\n{len(files)} files, {len(pairs)} pairs, {problems} with problems")
     return 1 if problems else 0

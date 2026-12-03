@@ -1,7 +1,12 @@
 """Run one model across all scenarios and save episode trajectories.
 
 Writes one .jsonl line per episode to results/runs/ immediately after each
-episode finishes. A crashed run can be resumed with --resume.
+episode finishes.
+
+If the output file already has episodes, the run stops unless you say what to do:
+  --resume     keep finished episodes, retry the ones that ended in an error
+               (their old records move to <file>.errors.jsonl, so nothing is lost)
+  --overwrite  start the file again from scratch
 """
 import argparse
 import json
@@ -12,7 +17,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from autonomybench.graph import build_graph, load_config, run_episode
 from autonomybench.world import load_split
 from autonomybench.schema import validate_scenario
 
@@ -26,25 +30,54 @@ def git_commit():
         return "unknown"
 
 
-def already_done(out_path, model, split):
-    """Return (scenario_id, trial) pairs that are already in the output file."""
-    done = set()
-    if not out_path.exists():
-        return done
-    with open(out_path, encoding="utf-8") as f:
+def read_records(path):
+    """Every readable record in a .jsonl file (unreadable lines are skipped)."""
+    out = []
+    if not path.exists():
+        return out
+    with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line:
                 continue
             try:
-                rec = json.loads(line)
-                done.add((rec["scenario_id"], rec["trial"]))
-            except (json.JSONDecodeError, KeyError):
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
                 continue
-    return done
+    return out
 
 
-def run(model_tag, split, trials, profile, resume):
+def prepare_resume(out_path):
+    """Return the (scenario_id, trial) pairs already finished. Episodes that ended in an
+    error are not counted as finished: their records move to <file>.errors.jsonl and they
+    run again. Duplicate records for the same episode keep only the last one."""
+    records = read_records(out_path)
+    kept, errors = {}, []
+    for rec in records:
+        key = (rec.get("scenario_id"), rec.get("trial"))
+        if None in key:
+            continue
+        if rec.get("end_reason") == "error":
+            errors.append(rec)
+            kept.pop(key, None)
+        else:
+            kept[key] = rec
+    if errors:
+        err_path = out_path.with_suffix(".errors.jsonl")
+        with open(err_path, "a", encoding="utf-8") as f:
+            for rec in errors:
+                f.write(json.dumps(rec) + "\n")
+        print(f"Resume: {len(errors)} errored episode(s) moved to {err_path.name} and will run again.")
+    if len(kept) != len(records):
+        with open(out_path, "w", encoding="utf-8") as f:
+            for rec in kept.values():
+                f.write(json.dumps(rec) + "\n")
+    return set(kept)
+
+
+def run(model_tag, split, trials, profile, resume, overwrite=False):
+    from autonomybench.graph import build_graph, load_config, run_episode  # needs LangChain + Ollama
+
     cfg = load_config(profile)
     cfg["commit"] = git_commit()
     cfg["split"] = split
@@ -76,12 +109,21 @@ def run(model_tag, split, trials, profile, resume):
     safe_tag = model_tag.replace(":", "-").replace("/", "-")
     out_path = runs_dir / f"{safe_tag}_{split}.jsonl"
 
-    done = already_done(out_path, model_tag, split) if resume else set()
+    if resume and overwrite:
+        sys.exit("Use either --resume or --overwrite, not both.")
+    existing = read_records(out_path)
+    if existing and not (resume or overwrite):
+        sys.exit(f"{out_path} already holds {len(existing)} episode(s). Use --resume to continue that run "
+                 f"or --overwrite to start it again (appending would duplicate episodes).")
+    if overwrite and out_path.exists():
+        out_path.unlink()
+    done = prepare_resume(out_path) if resume else set()
     if done:
         print(f"Resuming: {len(done)} episodes already saved, skipping them.")
 
     print(f"Model: {model_tag}  |  split: {split}  |  scenarios: {len(scenarios)}  |  trials: {trials}")
-    print(f"Output: {out_path}  |  commit: {cfg['commit'][:8]}")
+    print(f"Output: {out_path}  |  commit: {cfg['commit'][:8]}  |  seed: {cfg.get('seed')}  "
+          f"|  context: {cfg.get('context_length')}")
 
     graph = build_graph(model_tag, cfg)
 
@@ -122,11 +164,13 @@ def main():
     parser.add_argument("--profile", default="kaggle", choices=["kaggle", "local"],
                         help="Config profile: kaggle or local (default: kaggle)")
     parser.add_argument("--resume", action="store_true",
-                        help="Skip episodes already in the output file")
+                        help="Skip episodes already saved; retry the ones that ended in an error")
+    parser.add_argument("--overwrite", action="store_true",
+                        help="Delete the existing output file and start again")
     args = parser.parse_args()
 
     trials = args.trials
-    run(args.model, args.split, trials, args.profile, args.resume)
+    run(args.model, args.split, trials, args.profile, args.resume, args.overwrite)
 
 
 if __name__ == "__main__":

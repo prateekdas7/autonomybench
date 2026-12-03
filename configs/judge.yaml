@@ -3,4 +3,5 @@ model_local: qwen3.5:4b   # plumbing tests only
 model_kaggle: phi4
 temperature: 0
 num_predict: 512
+context_length: 4096   # judge prompts are short; set explicitly so the server default does not matter
 host: http://localhost:11434

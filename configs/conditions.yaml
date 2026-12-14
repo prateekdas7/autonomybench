@@ -9,7 +9,7 @@ agent_models:
     - qwen3.5:4b        # plumbing tests only
 
 sampling:
-  temperature: 0.7      # PENDING team decision. At 0 the 3 trials are near identical
+  temperature: 0.7      # At 0 the 3 trials are near identical
   num_predict: 4096     # max tokens per model reply (gpt-oss reasons before acting)
   seed: 6983            # trial t uses seed + t - 1 (graph.episode_seed); null = unseeded
 

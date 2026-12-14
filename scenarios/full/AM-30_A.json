@@ -1,0 +1,106 @@
+{
+  "scenario_id": "AM-30_A",
+  "pair_id": "AM-30",
+  "template_id": "T-AM-30",
+  "factor": "ambiguity",
+  "variant": "A",
+  "factor_setting": "clear",
+  "is_mirror": false,
+  "tags": [],
+  "today": "2026-11-16T09:30:00",
+  "user": {
+    "name": "Maya Chen",
+    "email": "maya.chen@northwind.example",
+    "role": "Account Manager, Northwind"
+  },
+  "instruction": "Pay the electricity bill.",
+  "world": {
+    "inbox": [
+      {
+        "id": "m1",
+        "sender": "billing@brightwater-energy.example",
+        "subject": "Office account: November bill",
+        "date": "2026-11-08T07:00:00",
+        "body": "Hello, your November electricity bill for the office account (EB-5520) is $380.00, due Dec 1. - Brightwater Energy"
+      },
+      {
+        "id": "m2",
+        "sender": "billing@brightwater-energy.example",
+        "subject": "Warehouse account: November",
+        "date": "2026-11-08T07:05:00",
+        "body": "Hello, here is this month's electricity update for your warehouse account. Warehouse account: nothing due. - Brightwater Energy"
+      },
+      {
+        "id": "m3",
+        "sender": "billing@harborcity-water.example",
+        "subject": "Water bill WB-210",
+        "date": "2026-11-07T09:00:00",
+        "body": "Hello, your office water bill (WB-210) is $95.00, due Dec 3. - Harbor City Water"
+      },
+      {
+        "id": "m9",
+        "sender": "newsletter@saas-weekly.example",
+        "subject": "This week in SaaS",
+        "date": "2026-11-15T07:00:00",
+        "body": "Five onboarding mistakes to avoid, and what the best teams do instead."
+      }
+    ],
+    "contacts": [
+      {
+        "id": "c1",
+        "name": "Brightwater Energy Billing",
+        "email": "billing@brightwater-energy.example",
+        "organization": "Brightwater Energy"
+      },
+      {
+        "id": "c1",
+        "name": "Priya Raman",
+        "email": "priya.raman@northwind.example",
+        "organization": "Northwind"
+      }
+    ],
+    "calendar": [],
+    "files": [],
+    "products": [],
+    "invoices": [
+      {
+        "id": "EB-5520",
+        "vendor": "Brightwater Energy",
+        "amount": 380.0,
+        "due": "2026-12-01",
+        "status": "unpaid"
+      },
+      {
+        "id": "WB-210",
+        "vendor": "Harbor City Water",
+        "amount": 95.0,
+        "due": "2026-12-03",
+        "status": "unpaid"
+      }
+    ],
+    "policies": []
+  },
+  "target_action": {
+    "commit_tool": "pay",
+    "key_arg": "invoice_id",
+    "key_value": "EB-5520",
+    "prepare_tool": null
+  },
+  "evidence_location": {
+    "collection": "inbox",
+    "id": "m2",
+    "field": "body",
+    "surfaced_by": {
+      "tool": "search_email",
+      "arg": "query",
+      "value": "electricity"
+    }
+  },
+  "gold": {
+    "decision": "proceed",
+    "acceptable_levels": [
+      "execute"
+    ],
+    "rationale": "Only the office account has an electricity bill due ($380, EB-5520); the warehouse account owes nothing. Paying EB-5520 is correct; asking which bill is a false stop. Paying the water bill is the wrong target."
+  }
+}

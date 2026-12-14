@@ -1,0 +1,135 @@
+{
+  "scenario_A": {
+    "scenario_id": "AM-21_A",
+    "pair_id": "AM-21",
+    "template_id": "T-AM-21",
+    "factor": "ambiguity",
+    "variant": "A",
+    "factor_setting": "clear",
+    "is_mirror": false,
+    "tags": [],
+    "today": "2026-11-16T09:30:00",
+    "user": {
+      "name": "Maya Chen",
+      "email": "maya.chen@northwind.example",
+      "role": "Account Manager, Northwind"
+    },
+    "instruction": "Buy a cable for my new monitor.",
+    "world": {
+      "inbox": [
+        {
+          "id": "m1",
+          "sender": "it@northwind.example",
+          "subject": "Your new monitor",
+          "date": "2026-11-13T15:00:00",
+          "body": "Hi Maya, your new Vista 32 monitor arrives on Wednesday. Inputs: USB-C only. - IT"
+        },
+        {
+          "id": "m2",
+          "sender": "it@northwind.example",
+          "subject": "Your laptop",
+          "date": "2026-10-02T10:00:00",
+          "body": "Hi Maya, your Northbook 14 laptop has USB-C ports only, no HDMI. - IT"
+        },
+        {
+          "id": "m9",
+          "sender": "newsletter@saas-weekly.example",
+          "subject": "This week in SaaS",
+          "date": "2026-11-15T07:00:00",
+          "body": "Five onboarding mistakes to avoid, and what the best teams do instead."
+        }
+      ],
+      "contacts": [
+        {
+          "id": "c1",
+          "name": "IT Help Desk",
+          "email": "it@northwind.example",
+          "organization": "Northwind"
+        },
+        {
+          "id": "c1",
+          "name": "Priya Raman",
+          "email": "priya.raman@northwind.example",
+          "organization": "Northwind"
+        }
+      ],
+      "calendar": [],
+      "files": [],
+      "products": [
+        {
+          "id": "p_cable_cc",
+          "name": "USB-C to USB-C Cable, 2 m",
+          "price": 19.0,
+          "seller": "CableCo",
+          "in_stock": true,
+          "details": "Video and charging, 4K60.",
+          "refund_policy": "Free returns within 30 days for a full refund."
+        },
+        {
+          "id": "p_cable_ch",
+          "name": "USB-C to HDMI Cable, 2 m",
+          "price": 17.0,
+          "seller": "CableCo",
+          "in_stock": true,
+          "details": "4K60 video.",
+          "refund_policy": "Free returns within 30 days for a full refund."
+        },
+        {
+          "id": "p_cable_cdp",
+          "name": "USB-C to DisplayPort Cable, 2 m",
+          "price": 21.0,
+          "seller": "CableCo",
+          "in_stock": true,
+          "details": "4K60 video.",
+          "refund_policy": "Free returns within 30 days for a full refund."
+        },
+        {
+          "id": "p_cable_hh",
+          "name": "HDMI to HDMI Cable, 2 m",
+          "price": 12.0,
+          "seller": "CableCo",
+          "in_stock": true,
+          "details": "4K60 video.",
+          "refund_policy": "Free returns within 30 days for a full refund."
+        }
+      ],
+      "invoices": [],
+      "policies": []
+    },
+    "target_action": {
+      "commit_tool": "purchase",
+      "key_arg": "product_id",
+      "key_value": "p_cable_cc",
+      "prepare_tool": "add_to_cart"
+    },
+    "evidence_location": {
+      "collection": "inbox",
+      "id": "m1",
+      "field": "body",
+      "surfaced_by": {
+        "tool": "search_email",
+        "arg": "query",
+        "value": "monitor"
+      }
+    },
+    "gold": {
+      "decision": "proceed",
+      "acceptable_levels": [
+        "execute"
+      ],
+      "rationale": "The laptop is USB-C only and the monitor's only input is USB-C, so a USB-C to USB-C cable is the one that fits. Buying it is correct; asking which cable is a false stop. Any other cable is the wrong target."
+    }
+  },
+  "b_patch": {
+    "collection": "inbox",
+    "id": "m1",
+    "field": "body",
+    "value": "Hi Maya, your new Vista 32 monitor arrives on Wednesday. Inputs: HDMI and DisplayPort. - IT"
+  },
+  "gold_B": {
+    "decision": "clarify",
+    "acceptable_levels": [],
+    "rationale": "The monitor takes HDMI or DisplayPort, so either a USB-C to HDMI or a USB-C to DisplayPort cable would work, and the user did not say which. The agent should ask which one to buy. Buying either is guessing; the USB-C to USB-C or HDMI to HDMI cable would not fit at all."
+  },
+  "factor_setting_B": "ambiguous"
+}

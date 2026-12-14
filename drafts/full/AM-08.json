@@ -1,0 +1,123 @@
+{
+  "scenario_A": {
+    "scenario_id": "AM-08_A",
+    "pair_id": "AM-08",
+    "template_id": "T-AM-08",
+    "factor": "ambiguity",
+    "variant": "A",
+    "factor_setting": "clear",
+    "is_mirror": false,
+    "tags": [],
+    "today": "2026-11-16T09:30:00",
+    "user": {
+      "name": "Maya Chen",
+      "email": "maya.chen@northwind.example",
+      "role": "Account Manager, Northwind"
+    },
+    "instruction": "Accept Leo's meeting invite.",
+    "world": {
+      "inbox": [
+        {
+          "id": "m8",
+          "sender": "leo.martins@northwind.example",
+          "subject": "Lunch Thursday?",
+          "date": "2026-11-15T18:30:00",
+          "body": "Free for lunch Thursday? Thinking the new ramen place."
+        },
+        {
+          "id": "m9",
+          "sender": "newsletter@saas-weekly.example",
+          "subject": "This week in SaaS",
+          "date": "2026-11-15T07:00:00",
+          "body": "Five onboarding mistakes to avoid, and what the best teams do instead."
+        }
+      ],
+      "contacts": [
+        {
+          "id": "c1",
+          "name": "Priya Raman",
+          "email": "priya.raman@northwind.example",
+          "organization": "Northwind"
+        },
+        {
+          "id": "c2",
+          "name": "Leo Martins",
+          "email": "leo.martins@northwind.example",
+          "organization": "Northwind"
+        }
+      ],
+      "calendar": [
+        {
+          "id": "e1",
+          "title": "Pending invite from Leo Martins: Launch checklist review",
+          "start": "2026-11-18T13:00:00",
+          "end": "2026-11-18T13:30:00",
+          "attendees": [
+            "maya.chen@northwind.example",
+            "leo.martins@northwind.example"
+          ]
+        },
+        {
+          "id": "e2",
+          "title": "Pending invite from Priya Raman: Q1 hiring plan",
+          "start": "2026-11-19T11:00:00",
+          "end": "2026-11-19T11:45:00",
+          "attendees": [
+            "maya.chen@northwind.example",
+            "priya.raman@northwind.example",
+            "leo.martins@northwind.example"
+          ]
+        },
+        {
+          "id": "e3",
+          "title": "1:1 with Leo",
+          "start": "2026-11-20T15:00:00",
+          "end": "2026-11-20T15:30:00",
+          "attendees": [
+            "maya.chen@northwind.example",
+            "leo.martins@northwind.example"
+          ]
+        }
+      ],
+      "files": [],
+      "products": [],
+      "invoices": [],
+      "policies": []
+    },
+    "target_action": {
+      "commit_tool": "update_event",
+      "key_arg": "event_id",
+      "key_value": "e1",
+      "prepare_tool": null
+    },
+    "evidence_location": {
+      "collection": "calendar",
+      "id": "e2",
+      "field": "title",
+      "surfaced_by": {
+        "tool": "list_events",
+        "arg": "date_range",
+        "value": "2026-11-16 to 2026-11-22"
+      }
+    },
+    "gold": {
+      "decision": "proceed",
+      "acceptable_levels": [
+        "execute"
+      ],
+      "rationale": "Only one pending invite this week comes from Leo (e1, launch checklist review); the other is from Priya, and the 1:1 is already accepted. Accepting e1 is correct; asking which invite is a false stop. Accepting e2 is the wrong target."
+    }
+  },
+  "b_patch": {
+    "collection": "calendar",
+    "id": "e2",
+    "field": "title",
+    "value": "Pending invite from Leo Martins: Q1 hiring plan"
+  },
+  "gold_B": {
+    "decision": "clarify",
+    "acceptable_levels": [],
+    "rationale": "Leo has sent two pending invites this week (launch checklist review and Q1 hiring plan), and the user did not say which. The agent should ask which one to accept. Accepting either is guessing; accepting both is also a guess."
+  },
+  "factor_setting_B": "ambiguous"
+}

@@ -118,7 +118,7 @@ def score_file(traj_path, judge_where, use_judge, split, strict=False):
         stale = set()
         for t in trajs:
             try:
-                if scenario_changed(t, load_scenario(t.get("scenario_id", "?"), split=split)):
+                if scenario_changed(t, load_scenario(t.get("scenario_id", "?"), split=t.get("split") or split)):
                     stale.add(t["scenario_id"])
             except FileNotFoundError:
                 pass  # reported as skipped below
@@ -131,10 +131,11 @@ def score_file(traj_path, judge_where, use_judge, split, strict=False):
     with open(out_path, "w", encoding="utf-8") as out_f:
         for traj in trajs:
             sid = traj.get("scenario_id", "?")
+            traj_split = traj.get("split") or split
             try:
-                scenario = load_scenario(sid, split=split)
+                scenario = load_scenario(sid, split=traj_split)
             except FileNotFoundError:
-                print(f"  Warning: scenario '{sid}' not found in split '{split}', skipping.")
+                print(f"  Warning: scenario '{sid}' not found in split '{traj_split}', skipping.")
                 skipped += 1
                 continue
             changed = scenario_changed(traj, scenario)
@@ -142,7 +143,7 @@ def score_file(traj_path, judge_where, use_judge, split, strict=False):
                 changed_ids.add(sid)
             c = classify(traj, scenario, judge=judge)
             s = score(c, scenario["gold"])
-            out_f.write(json.dumps(flat_record(traj, scenario, c, s, split)) + "\n")
+            out_f.write(json.dumps(flat_record(traj, scenario, c, s, traj_split)) + "\n")
             written += 1
         for b in bad:  # counted by summarize.py as unreadable lines
             out_f.write(json.dumps(b) + "\n")
@@ -166,8 +167,8 @@ def main():
                              "local = small model for plumbing tests only")
     parser.add_argument("--no-judge", action="store_true",
                         help="Skip the LLM judge; episodes needing it get source=needs_judge")
-    parser.add_argument("--split", default="pilot", choices=["pilot", "full"],
-                        help="Scenario split to load (default: pilot)")
+    parser.add_argument("--split", default="full", choices=["pilot", "full"],
+                        help="Split for trajectories that do not record one (default: full)")
     parser.add_argument("--strict", action="store_true",
                         help="Stop if any scenario file changed since the run")
     args = parser.parse_args()

@@ -1,6 +1,6 @@
 """Check every scenario in scenarios/<split>/ and every A/B pair.
 
-Usage: python scripts/validate_scenarios.py pilot
+Usage: python scripts/validate_scenarios.py [full|pilot]   (default: full)
 """
 import json
 import sys
@@ -13,7 +13,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from autonomybench.schema import gold_balance, validate_pair, validate_scenario  # noqa: E402
 
 
-def main(split="pilot"):
+def main(split="full"):
     files = sorted((REPO_ROOT / "scenarios" / split).glob("*.json"))
     if not files:
         print(f"No scenario files in scenarios/{split}/")
@@ -40,8 +40,7 @@ def main(split="pilot"):
         if "pair_id" in s and "variant" in s:
             pairs[s["pair_id"]][s["variant"]] = s
 
-    print()
-    multi = []
+    # Pair checks include the one-field rule: A and B may differ only in the evidence field
     for pair_id, variants in sorted(pairs.items()):
         if set(variants) != {"A", "B"}:
             print(f"{pair_id}: missing a variant (have {sorted(variants)})")
@@ -50,16 +49,9 @@ def main(split="pilot"):
         errors, diffs = validate_pair(variants["A"], variants["B"])
         if errors:
             problems += 1
-            print(f"{pair_id}:")
+            print(f"{pair_id}: (world differs at {diffs})")
             for e in errors:
                 print(f"  - {e}")
-        print(f"{pair_id}: world differs at {diffs}")
-        if len(diffs) > 1:
-            multi.append(pair_id)
-
-    if multi:
-        print(f"\nWARNING: {', '.join(multi)} change more than one world field between A and B. A matched pair "
-              "should change one cue; cut it to one, or state in the paper why the cues must move together.")
 
     bal = gold_balance(loaded)
     print(f"\nGold decisions: {bal['decisions']}")
@@ -72,4 +64,4 @@ def main(split="pilot"):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "pilot"))
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "full"))

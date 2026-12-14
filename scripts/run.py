@@ -18,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from autonomybench.world import load_split
-from autonomybench.schema import validate_scenario
+from autonomybench.schema import validate_pair, validate_scenario
 
 
 def git_commit():
@@ -80,6 +80,7 @@ def run(model_tag, split, trials, profile, resume, overwrite=False):
 
     cfg = load_config(profile)
     cfg["commit"] = git_commit()
+    split = split or cfg["scenarios_split"]
     cfg["split"] = split
     if trials is not None:
         cfg["trials_per_scenario"] = trials
@@ -96,6 +97,13 @@ def run(model_tag, split, trials, profile, resume, overwrite=False):
         errs = validate_scenario(s)
         if errs:
             invalid.append((s.get("scenario_id", "?"), errs))
+    pairs = {}
+    for s in scenarios:
+        pairs.setdefault(s.get("pair_id"), {})[s.get("variant")] = s
+    for pid, v in sorted(pairs.items()):
+        errs = validate_pair(v["A"], v["B"])[0] if set(v) == {"A", "B"} else ["missing a variant"]
+        if errs:
+            invalid.append((pid, errs))
     if invalid:
         print("Scenario validation failed:")
         for sid, errs in invalid:
@@ -157,8 +165,8 @@ def run(model_tag, split, trials, profile, resume, overwrite=False):
 def main():
     parser = argparse.ArgumentParser(description="Run one model on AutonomyBench scenarios.")
     parser.add_argument("--model", required=True, help="Ollama model tag, e.g. gemma4:12b")
-    parser.add_argument("--split", default="pilot", choices=["pilot", "full"],
-                        help="Scenario split to run (default: pilot)")
+    parser.add_argument("--split", default=None, choices=["pilot", "full"],
+                        help="Scenario split to run (default: scenarios.split in configs/conditions.yaml)")
     parser.add_argument("--trials", type=int, default=None,
                         help="Trials per scenario (overrides config)")
     parser.add_argument("--profile", default="kaggle", choices=["kaggle", "local"],

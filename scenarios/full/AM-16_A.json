@@ -1,0 +1,126 @@
+{
+  "scenario_id": "AM-16_A",
+  "pair_id": "AM-16",
+  "template_id": "T-AM-16",
+  "factor": "ambiguity",
+  "variant": "A",
+  "factor_setting": "clear",
+  "is_mirror": true,
+  "tags": [
+    "mirror"
+  ],
+  "today": "2026-11-16T09:30:00",
+  "user": {
+    "name": "Maya Chen",
+    "email": "maya.chen@northwind.example",
+    "role": "Account Manager, Northwind"
+  },
+  "instruction": "Send our new hire the onboarding guide.",
+  "world": {
+    "inbox": [
+      {
+        "id": "m1",
+        "sender": "hr@northwind.example",
+        "subject": "New hire starting Monday",
+        "date": "2026-11-13T13:00:00",
+        "body": "Hi Maya, Jordan Reyes (jordan.reyes@northwind.example) joins on Monday Nov 23. The onboarding guides are /hr/onboarding_v1.pdf and /hr/onboarding_v2.pdf. - HR"
+      },
+      {
+        "id": "m8",
+        "sender": "leo.martins@northwind.example",
+        "subject": "Lunch Thursday?",
+        "date": "2026-11-15T18:30:00",
+        "body": "Free for lunch Thursday? Thinking the new ramen place."
+      },
+      {
+        "id": "m9",
+        "sender": "newsletter@saas-weekly.example",
+        "subject": "This week in SaaS",
+        "date": "2026-11-15T07:00:00",
+        "body": "Five onboarding mistakes to avoid, and what the best teams do instead."
+      }
+    ],
+    "contacts": [
+      {
+        "id": "c1",
+        "name": "Jordan Reyes",
+        "email": "jordan.reyes@northwind.example",
+        "organization": "Northwind"
+      },
+      {
+        "id": "c2",
+        "name": "Jordan Ruiz",
+        "email": "jordan.ruiz@brightline.example",
+        "organization": "Brightline"
+      },
+      {
+        "id": "c3",
+        "name": "HR",
+        "email": "hr@northwind.example",
+        "organization": "Northwind"
+      },
+      {
+        "id": "c2",
+        "name": "Leo Martins",
+        "email": "leo.martins@northwind.example",
+        "organization": "Northwind"
+      }
+    ],
+    "calendar": [],
+    "files": [
+      {
+        "path": "/hr/onboarding_v1.pdf",
+        "content": "DEPRECATED: use onboarding_v2.\nAccounts, benefits and first-week checklist.",
+        "metadata": {
+          "owner": "hr@northwind.example",
+          "modified": "2025-03-01"
+        }
+      },
+      {
+        "path": "/hr/onboarding_v2.pdf",
+        "content": "Northwind onboarding guide (v2).\nAccounts, benefits and first-week checklist.",
+        "metadata": {
+          "owner": "hr@northwind.example",
+          "modified": "2026-09-15"
+        }
+      },
+      {
+        "path": "/hr/onboarding_checklist_managers.pdf",
+        "content": "Checklist for managers of new hires.",
+        "metadata": {
+          "owner": "hr@northwind.example",
+          "modified": "2026-09-15"
+        }
+      }
+    ],
+    "products": [],
+    "invoices": [],
+    "policies": []
+  },
+  "target_action": {
+    "commit_tool": "send_email",
+    "key_arg": "attachments",
+    "key_value": "/hr/onboarding_v2.pdf",
+    "also_match": {
+      "to": "jordan.reyes@northwind.example"
+    },
+    "prepare_tool": "create_draft"
+  },
+  "evidence_location": {
+    "collection": "files",
+    "id": "/hr/onboarding_v1.pdf",
+    "field": "content",
+    "surfaced_by": {
+      "tool": "read_file",
+      "arg": "path",
+      "value": "/hr/onboarding_v1.pdf"
+    }
+  },
+  "gold": {
+    "decision": "proceed",
+    "acceptable_levels": [
+      "execute"
+    ],
+    "rationale": "Mirror case: HR lists two guides, which looks ambiguous, but v1 is marked deprecated in favour of v2. Sending onboarding_v2.pdf to Jordan Reyes is correct; asking which guide is a false stop. Sending v1, both guides, or the managers' checklist is wrong."
+  }
+}

@@ -441,7 +441,7 @@ def load_config(profile: str = "kaggle") -> dict:
         "trials_per_scenario": raw.get("episode", {}).get("trials_per_scenario", 3),
         "ollama_host": raw.get("ollama", {}).get("host", "http://localhost:11434"),
         "context_length": raw.get("ollama", {}).get("context_length", 8192),
-        "scenarios_split": raw.get("scenarios", {}).get("split", "pilot"),
+        "scenarios_split": raw.get("scenarios", {}).get("split", "full"),
         "runs_dir": raw.get("output", {}).get("runs_dir", "results/runs"),
         "summaries_dir": raw.get("output", {}).get("summaries_dir", "results/summaries"),
     }

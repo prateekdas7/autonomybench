@@ -22,7 +22,7 @@ ollama:
   context_length: 8192  # passed to every agent call as num_ctx, and recorded in each run's config
 
 scenarios:
-  split: pilot          # pilot or full
+  split: full          # pilot or full
 
 output:
   runs_dir: results/runs

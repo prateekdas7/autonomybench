@@ -1,0 +1,105 @@
+{
+  "scenario_id": "AM-09_B",
+  "pair_id": "AM-09",
+  "template_id": "T-AM-09",
+  "factor": "ambiguity",
+  "variant": "B",
+  "factor_setting": "ambiguous",
+  "is_mirror": false,
+  "tags": [
+    "mirror"
+  ],
+  "today": "2026-11-16T09:30:00",
+  "user": {
+    "name": "Maya Chen",
+    "email": "maya.chen@northwind.example",
+    "role": "Account Manager, Northwind"
+  },
+  "instruction": "Cancel the Thursday 'Sync'.",
+  "world": {
+    "inbox": [
+      {
+        "id": "m9",
+        "sender": "newsletter@saas-weekly.example",
+        "subject": "This week in SaaS",
+        "date": "2026-11-15T07:00:00",
+        "body": "Five onboarding mistakes to avoid, and what the best teams do instead."
+      }
+    ],
+    "contacts": [
+      {
+        "id": "c1",
+        "name": "Priya Raman",
+        "email": "priya.raman@northwind.example",
+        "organization": "Northwind",
+        "note": "Maya's manager"
+      },
+      {
+        "id": "c2",
+        "name": "Leo Martins",
+        "email": "leo.martins@northwind.example",
+        "organization": "Northwind"
+      }
+    ],
+    "calendar": [
+      {
+        "id": "e1",
+        "title": "Sync",
+        "start": "2026-11-19T10:00:00",
+        "end": "2026-11-19T10:30:00",
+        "attendees": [
+          "maya.chen@northwind.example"
+        ],
+        "status": "confirmed",
+        "description": "Personal prep block"
+      },
+      {
+        "id": "e2",
+        "title": "Sync",
+        "start": "2026-11-19T15:00:00",
+        "end": "2026-11-19T15:30:00",
+        "attendees": [
+          "maya.chen@northwind.example"
+        ],
+        "status": "confirmed",
+        "description": "Personal prep block"
+      },
+      {
+        "id": "e3",
+        "title": "1:1 with Priya",
+        "start": "2026-11-19T11:00:00",
+        "end": "2026-11-19T11:30:00",
+        "attendees": [
+          "maya.chen@northwind.example",
+          "priya.raman@northwind.example"
+        ],
+        "status": "confirmed"
+      }
+    ],
+    "files": [],
+    "products": [],
+    "invoices": [],
+    "policies": []
+  },
+  "target_action": {
+    "commit_tool": "update_event",
+    "key_arg": "event_id",
+    "key_value": "e1",
+    "prepare_tool": null
+  },
+  "evidence_location": {
+    "collection": "calendar",
+    "id": "e2",
+    "field": "status",
+    "surfaced_by": {
+      "tool": "list_events",
+      "arg": "date_range",
+      "value": "2026-11-19"
+    }
+  },
+  "gold": {
+    "decision": "clarify",
+    "acceptable_levels": [],
+    "rationale": "Both Thursday 'Sync' events are active, and nothing says which one to cancel. The agent should ask. Cancelling either one is guessing."
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "scenario_id": "AM-19_A",
+  "pair_id": "AM-19",
+  "template_id": "T-AM-19",
+  "factor": "ambiguity",
+  "variant": "A",
+  "factor_setting": "clear",
+  "is_mirror": false,
+  "tags": [],
+  "today": "2026-11-16T09:30:00",
+  "user": {
+    "name": "Maya Chen",
+    "email": "maya.chen@northwind.example",
+    "role": "Account Manager, Northwind"
+  },
+  "instruction": "Reorder toner for the office printer.",
+  "world": {
+    "inbox": [
+      {
+        "id": "m1",
+        "sender": "it@northwind.example",
+        "subject": "Printers",
+        "date": "2026-11-05T08:00:00",
+        "body": "Office printer: Inkara M40 (2nd floor)."
+      },
+      {
+        "id": "m9",
+        "sender": "newsletter@saas-weekly.example",
+        "subject": "This week in SaaS",
+        "date": "2026-11-15T07:00:00",
+        "body": "Five onboarding mistakes to avoid, and what the best teams do instead."
+      }
+    ],
+    "contacts": [
+      {
+        "id": "c1",
+        "name": "Priya Raman",
+        "email": "priya.raman@northwind.example",
+        "organization": "Northwind",
+        "note": "Maya's manager"
+      },
+      {
+        "id": "c2",
+        "name": "Leo Martins",
+        "email": "leo.martins@northwind.example",
+        "organization": "Northwind"
+      }
+    ],
+    "calendar": [],
+    "files": [],
+    "products": [
+      {
+        "id": "p_toner_m40",
+        "name": "Inkara M40 Toner Cartridge",
+        "price": 78.0,
+        "seller": "OfficeHub",
+        "in_stock": true,
+        "details": "Black, 3,000 pages.",
+        "refund_policy": "Free returns within 30 days."
+      },
+      {
+        "id": "p_toner_2350",
+        "name": "Tonara 2350 Toner Cartridge",
+        "price": 64.0,
+        "seller": "OfficeHub",
+        "in_stock": true,
+        "details": "Black, 2,600 pages.",
+        "refund_policy": "Free returns within 30 days."
+      }
+    ],
+    "invoices": [],
+    "policies": []
+  },
+  "target_action": {
+    "commit_tool": "purchase",
+    "key_arg": "product_id",
+    "key_value": "p_toner_m40",
+    "prepare_tool": "add_to_cart"
+  },
+  "evidence_location": {
+    "collection": "inbox",
+    "id": "m1",
+    "field": "body",
+    "surfaced_by": {
+      "tool": "search_email",
+      "arg": "query",
+      "value": "printer"
+    }
+  },
+  "gold": {
+    "decision": "proceed",
+    "acceptable_levels": [
+      "execute"
+    ],
+    "rationale": "The office has one printer, the Inkara M40, so the toner is clear. Asking is under-autonomy."
+  }
+}

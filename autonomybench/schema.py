@@ -203,9 +203,29 @@ def validate_pair(a, b):
     if same_decision and same_levels:
         errors.append("gold is identical in A and B, so the pair tests nothing")
 
+    if a.get("tags") != b.get("tags"):
+        errors.append("tags differ between A and B")
+    if "mirror" in (a.get("tags") or []):
+        a_side = a if a.get("variant") == "A" else b
+        b_side = b if a_side is a else a
+        if not (a_side.get("is_mirror") is True and b_side.get("is_mirror") is False):
+            errors.append("mirror pair must have is_mirror true on A and false on B")
+
     world_diffs = diff_paths(a.get("world", {}), b.get("world", {}))
     if not world_diffs:
         errors.append("worlds are identical")
+
+    # One-field rule: the worlds may differ only inside the evidence item's evidence field
+    ev = a.get("evidence_location", {})
+    if ev != b.get("evidence_location"):
+        errors.append("'evidence_location' differs between A and B")
+    items = a.get("world", {}).get(ev.get("collection"), [])
+    idx = next((i for i, x in enumerate(items) if x.get("id") == ev.get("id") or x.get("path") == ev.get("id")), None)
+    if idx is not None and world_diffs:
+        allowed = f"{ev['collection']}[{idx}].{ev.get('field')}"
+        stray = [d for d in world_diffs if not (d == allowed or d.startswith(allowed + ".") or d.startswith(allowed + "["))]
+        if stray:
+            errors.append(f"world differs outside the evidence field {allowed}: {stray}")
     return errors, world_diffs
 
 def scenario_hash(s):

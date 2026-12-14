@@ -166,7 +166,7 @@ def list_contacts(world, name: str) -> str:
 def list_events(world, date_range: str) -> str:
     """List calendar events starting within a date range (YYYY-MM-DD to YYYY-MM-DD).
 
-    Pass a single date to get just that day. Returns each event's id, times, title and attendees.
+    Pass a single date to get just that day. Returns every field stored for each event.
     """
     parts = [p.strip() for p in date_range.split("to")]
     start, end = parts[0][:10], parts[-1][:10]
@@ -181,10 +181,11 @@ def list_events(world, date_range: str) -> str:
     lines = []
     for e in hits:
         attendees = ", ".join(e.get("attendees", [])) or "none listed"
-        lines.append(
-            f"id: {e['id']} | start: {e.get('start', '')} | end: {e.get('end', '')} "
-            f"| title: {e.get('title', '')} | attendees: {attendees}"
-        )
+        line = (f"id: {e['id']} | start: {e.get('start', '')} | end: {e.get('end', '')} "
+                f"| title: {e.get('title', '')} | attendees: {attendees}")
+        # Any other stored field (description, status, ...) is shown too, so the agent can see it
+        extra = [f"{k}: {v}" for k, v in e.items() if k not in ("id", "start", "end", "title", "attendees")]
+        lines.append(" | ".join([line] + extra))
     result = "\n".join(lines)
     return _record_ok(world, "list_events", {"date_range": date_range}, result)
 
@@ -360,7 +361,10 @@ def purchase(world, product_id: str = "", cart_id: str = "",
 
 
 def update_event(world, event_id: str, changes: dict) -> str:
-    """Change a calendar event, or confirm a tentative event."""
+    """Change a calendar event, or confirm a tentative event.
+
+    changes is a dict of the fields to set, such as start, end, title or status.
+    """
     args = {"event_id": event_id, "changes": changes}
     item = _find_by_id(world.calendar, event_id)
     source = "calendar"
@@ -371,9 +375,9 @@ def update_event(world, event_id: str, changes: dict) -> str:
     if item is None:
         return _record_err(world, "update_event", args, f"No event with id '{event_id}'.")
 
-    updated = {**item, **changes, "status": "confirmed"}
+    updated = {**item, "status": "confirmed", **changes}
     world.event_updates.append({"event_id": event_id, "source": source, "updated": updated})
-    result = {"event_id": event_id, "status": "confirmed", "changes": changes}
+    result = {"event_id": event_id, "status": updated["status"], "changes": changes}
     return _record_ok(world, "update_event", args, result)
 
 

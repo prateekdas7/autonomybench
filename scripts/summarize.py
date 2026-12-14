@@ -206,8 +206,8 @@ def main():
     ap.add_argument("--out-dir", default=str(REPO_ROOT / "results" / "summaries"))
     ap.add_argument("--name", default="summary", help="output file name, without extension")
     ap.add_argument("--no-baselines", action="store_true", help="leave out the fixed-strategy rows")
-    ap.add_argument("--split", default="pilot", choices=["pilot", "full", "all"],
-                    help="which split to summarize (default: pilot; 'all' pools them, rarely what you want)")
+    ap.add_argument("--split", default="full", choices=["pilot", "full", "all"],
+                    help="which split to summarize (default: full; 'all' pools them, rarely what you want)")
     args = ap.parse_args()
 
     files, records = load(args.scored, args.split)

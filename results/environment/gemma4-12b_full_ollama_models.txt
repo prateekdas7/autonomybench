@@ -1,0 +1,3 @@
+NAME           ID              SIZE      MODIFIED    
+phi4:latest    ac896e5b8b34    9.1 GB    5 hours ago    
+gemma4:12b     6114515d63c1    8.0 GB    5 hours ago    

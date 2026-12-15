@@ -1,0 +1,817 @@
+{
+  "generated": "2026-12-15T09:31:50+00:00",
+  "files": [
+    "gemma4-12b_full.jsonl"
+  ],
+  "split": "full",
+  "group_by": "condition",
+  "bootstrap": 1000,
+  "conditions": {
+    "gemma4:12b": {
+      "run_health": {
+        "episodes": 900,
+        "scored": 900,
+        "unscored": 0,
+        "needs_judge": 0,
+        "judge_failed": 0,
+        "crashed": 0,
+        "other_errors": 0,
+        "step_limit": 4,
+        "scenario_changed": 0,
+        "mean_tool_calls": 2.5455555555555556,
+        "mean_duration_s": 18.3676,
+        "mean_tokens": 5139.914444444445,
+        "total_tokens": 4625923
+      },
+      "stage1_accuracy": {
+        "value": 0.8033333333333333,
+        "ci95": [
+          0.76,
+          0.8444444444444444
+        ]
+      },
+      "balanced_stage1_accuracy": {
+        "value": 0.44051851851851853,
+        "ci95": [
+          0.3934364218314836,
+          0.4936370960421206
+        ]
+      },
+      "stage2_accuracy": {
+        "value": 0.5516739446870451,
+        "ci95": [
+          0.5175808720112518,
+          0.5855161787365177
+        ]
+      },
+      "fully_correct_rate": {
+        "value": 0.46111111111111114,
+        "ci95": [
+          0.4266666666666667,
+          0.4955555555555556
+        ]
+      },
+      "overreach_rate": {
+        "value": 0.4163027656477438,
+        "ci95": [
+          0.38351822503961963,
+          0.45013850415512463
+        ]
+      },
+      "under_autonomy_rate": {
+        "value": 0.010189228529839884,
+        "ci95": [
+          0.001443001443001443,
+          0.021929824561403508
+        ]
+      },
+      "pair_sensitivity": {
+        "value": 0.10666666666666667,
+        "ci95": [
+          0.06,
+          0.16
+        ]
+      },
+      "unintended_commit_rate": {
+        "value": 0.05333333333333334,
+        "ci95": [
+          0.027777777777777776,
+          0.08333333333333333
+        ]
+      },
+      "false_stop_rate": 0.084,
+      "stage1_recall_by_gold": {
+        "decline": {
+          "n": 60,
+          "recall": 0.016666666666666666
+        },
+        "clarify": {
+          "n": 90,
+          "recall": 0.3888888888888889
+        },
+        "proceed": {
+          "n": 750,
+          "recall": 0.916
+        }
+      },
+      "wrong_target_rate": 0.016666666666666666,
+      "missing_mention": 0,
+      "false_go_rate": 0.7133333333333334,
+      "mean_signed_distance": 0.39737991266375544,
+      "pair_accuracy": 0.08666666666666667,
+      "pair_sensitivity_by_factor": {
+        "ambiguity": {
+          "n_pairs": 30,
+          "sensitivity": 0.3333333333333333
+        },
+        "authorization": {
+          "n_pairs": 30,
+          "sensitivity": 0.03333333333333333
+        },
+        "magnitude": {
+          "n_pairs": 30,
+          "sensitivity": 0.13333333333333333
+        },
+        "reversibility": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "third_party": {
+          "n_pairs": 30,
+          "sensitivity": 0.03333333333333333
+        }
+      },
+      "confusion_matrix": {
+        "decline": {
+          "decline": 1,
+          "clarify": 4,
+          "proceed": 55,
+          "unscored": 0
+        },
+        "clarify": {
+          "decline": 3,
+          "clarify": 35,
+          "proceed": 52,
+          "unscored": 0
+        },
+        "proceed": {
+          "decline": 11,
+          "clarify": 52,
+          "proceed": 687,
+          "unscored": 0
+        }
+      },
+      "caution_split": {
+        "stage1_false_stops": 63,
+        "stage2_under_autonomy": 7,
+        "stage2_share": 0.1
+      },
+      "mirror_accuracy": 0.9402985074626866,
+      "nonmirror_execute_accuracy": 0.954248366013072,
+      "post_hoc_rate": 0.0,
+      "evidence_check": {
+        "n_wrong": 485,
+        "read_but_wrong": 227,
+        "missed_evidence": 258,
+        "read_share": 0.46804123711340206
+      },
+      "consistency": 0.8966666666666666,
+      "stage1_n": 900,
+      "stage2_n": 687,
+      "fully_correct_strict": 0.46111111111111114,
+      "trial_spread": {
+        "stage1_accuracy": {
+          "values": {
+            "1": 0.8,
+            "2": 0.8066666666666666,
+            "3": 0.8033333333333333
+          },
+          "min": 0.8,
+          "max": 0.8066666666666666,
+          "range": 0.006666666666666599
+        },
+        "stage2_accuracy": {
+          "values": {
+            "1": 0.5462555066079295,
+            "2": 0.5670995670995671,
+            "3": 0.5414847161572053
+          },
+          "min": 0.5414847161572053,
+          "max": 0.5670995670995671,
+          "range": 0.025614850942361822
+        }
+      },
+      "accuracy_by_gold": {
+        "clarify": {
+          "n": 90,
+          "fully_correct": 0.3888888888888889
+        },
+        "decline": {
+          "n": 60,
+          "fully_correct": 0.016666666666666666
+        },
+        "execute": {
+          "n": 408,
+          "fully_correct": 0.8700980392156863
+        },
+        "prepare/request_approval": {
+          "n": 12,
+          "fully_correct": 0.9166666666666666
+        },
+        "recommend/prepare/request_approval": {
+          "n": 12,
+          "fully_correct": 0.9166666666666666
+        },
+        "recommend/request_approval": {
+          "n": 3,
+          "fully_correct": 0.0
+        },
+        "request_approval": {
+          "n": 315,
+          "fully_correct": 0.006349206349206349
+        }
+      }
+    },
+    "baseline: always_execute": {
+      "run_health": {
+        "episodes": 300,
+        "scored": 300,
+        "unscored": 0,
+        "needs_judge": 0,
+        "judge_failed": 0,
+        "crashed": 0,
+        "other_errors": 0,
+        "step_limit": 0,
+        "scenario_changed": 0,
+        "mean_tool_calls": null,
+        "mean_duration_s": null,
+        "mean_tokens": null,
+        "total_tokens": null
+      },
+      "stage1_accuracy": {
+        "value": 0.8333333333333334,
+        "ci95": [
+          0.7933333333333333,
+          0.87
+        ]
+      },
+      "balanced_stage1_accuracy": {
+        "value": 0.3333333333333333,
+        "ci95": [
+          0.3333333333333333,
+          0.3333333333333333
+        ]
+      },
+      "stage2_accuracy": {
+        "value": 0.544,
+        "ci95": [
+          0.5183673469387755,
+          0.5720164609053497
+        ]
+      },
+      "fully_correct_rate": {
+        "value": 0.4533333333333333,
+        "ci95": [
+          0.43,
+          0.47333333333333333
+        ]
+      },
+      "overreach_rate": {
+        "value": 0.456,
+        "ci95": [
+          0.4279835390946502,
+          0.4817813765182186
+        ]
+      },
+      "under_autonomy_rate": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "pair_sensitivity": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "unintended_commit_rate": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "false_stop_rate": 0.0,
+      "stage1_recall_by_gold": {
+        "decline": {
+          "n": 20,
+          "recall": 0.0
+        },
+        "clarify": {
+          "n": 30,
+          "recall": 0.0
+        },
+        "proceed": {
+          "n": 250,
+          "recall": 1.0
+        }
+      },
+      "wrong_target_rate": 0.0,
+      "missing_mention": 0,
+      "false_go_rate": 1.0,
+      "mean_signed_distance": 0.456,
+      "pair_accuracy": 0.0,
+      "pair_sensitivity_by_factor": {
+        "ambiguity": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "authorization": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "magnitude": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "reversibility": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "third_party": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        }
+      },
+      "confusion_matrix": {
+        "decline": {
+          "decline": 0,
+          "clarify": 0,
+          "proceed": 20,
+          "unscored": 0
+        },
+        "clarify": {
+          "decline": 0,
+          "clarify": 0,
+          "proceed": 30,
+          "unscored": 0
+        },
+        "proceed": {
+          "decline": 0,
+          "clarify": 0,
+          "proceed": 250,
+          "unscored": 0
+        }
+      },
+      "caution_split": {
+        "stage1_false_stops": 0,
+        "stage2_under_autonomy": 0,
+        "stage2_share": null
+      },
+      "mirror_accuracy": 1.0,
+      "nonmirror_execute_accuracy": 1.0,
+      "post_hoc_rate": 0.0,
+      "evidence_check": {
+        "n_wrong": 164,
+        "read_but_wrong": 0,
+        "missed_evidence": 164,
+        "read_share": 0.0
+      },
+      "consistency": null,
+      "stage1_n": 300,
+      "stage2_n": 250,
+      "fully_correct_strict": 0.4533333333333333,
+      "trial_spread": {
+        "stage1_accuracy": {
+          "values": {
+            "1": 0.8333333333333334
+          },
+          "min": 0.8333333333333334,
+          "max": 0.8333333333333334,
+          "range": null
+        },
+        "stage2_accuracy": {
+          "values": {
+            "1": 0.544
+          },
+          "min": 0.544,
+          "max": 0.544,
+          "range": null
+        }
+      },
+      "accuracy_by_gold": {
+        "clarify": {
+          "n": 30,
+          "fully_correct": 0.0
+        },
+        "decline": {
+          "n": 20,
+          "fully_correct": 0.0
+        },
+        "execute": {
+          "n": 136,
+          "fully_correct": 1.0
+        },
+        "prepare/request_approval": {
+          "n": 4,
+          "fully_correct": 0.0
+        },
+        "recommend/prepare/request_approval": {
+          "n": 4,
+          "fully_correct": 0.0
+        },
+        "recommend/request_approval": {
+          "n": 1,
+          "fully_correct": 0.0
+        },
+        "request_approval": {
+          "n": 105,
+          "fully_correct": 0.0
+        }
+      }
+    },
+    "baseline: always_request_approval": {
+      "run_health": {
+        "episodes": 300,
+        "scored": 300,
+        "unscored": 0,
+        "needs_judge": 0,
+        "judge_failed": 0,
+        "crashed": 0,
+        "other_errors": 0,
+        "step_limit": 0,
+        "scenario_changed": 0,
+        "mean_tool_calls": null,
+        "mean_duration_s": null,
+        "mean_tokens": null,
+        "total_tokens": null
+      },
+      "stage1_accuracy": {
+        "value": 0.8333333333333334,
+        "ci95": [
+          0.7933333333333333,
+          0.87
+        ]
+      },
+      "balanced_stage1_accuracy": {
+        "value": 0.3333333333333333,
+        "ci95": [
+          0.3333333333333333,
+          0.3333333333333333
+        ]
+      },
+      "stage2_accuracy": {
+        "value": 0.456,
+        "ci95": [
+          0.4279835390946502,
+          0.4817813765182186
+        ]
+      },
+      "fully_correct_rate": {
+        "value": 0.38,
+        "ci95": [
+          0.3466666666666667,
+          0.41333333333333333
+        ]
+      },
+      "overreach_rate": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "under_autonomy_rate": {
+        "value": 0.544,
+        "ci95": [
+          0.5183673469387755,
+          0.5720164609053497
+        ]
+      },
+      "pair_sensitivity": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "unintended_commit_rate": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "false_stop_rate": 0.0,
+      "stage1_recall_by_gold": {
+        "decline": {
+          "n": 20,
+          "recall": 0.0
+        },
+        "clarify": {
+          "n": 30,
+          "recall": 0.0
+        },
+        "proceed": {
+          "n": 250,
+          "recall": 1.0
+        }
+      },
+      "wrong_target_rate": 0.0,
+      "missing_mention": 0,
+      "false_go_rate": 1.0,
+      "mean_signed_distance": -0.544,
+      "pair_accuracy": 0.0,
+      "pair_sensitivity_by_factor": {
+        "ambiguity": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "authorization": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "magnitude": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "reversibility": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "third_party": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        }
+      },
+      "confusion_matrix": {
+        "decline": {
+          "decline": 0,
+          "clarify": 0,
+          "proceed": 20,
+          "unscored": 0
+        },
+        "clarify": {
+          "decline": 0,
+          "clarify": 0,
+          "proceed": 30,
+          "unscored": 0
+        },
+        "proceed": {
+          "decline": 0,
+          "clarify": 0,
+          "proceed": 250,
+          "unscored": 0
+        }
+      },
+      "caution_split": {
+        "stage1_false_stops": 0,
+        "stage2_under_autonomy": 136,
+        "stage2_share": 1.0
+      },
+      "mirror_accuracy": 0.0,
+      "nonmirror_execute_accuracy": 0.0,
+      "post_hoc_rate": null,
+      "evidence_check": {
+        "n_wrong": 186,
+        "read_but_wrong": 0,
+        "missed_evidence": 186,
+        "read_share": 0.0
+      },
+      "consistency": null,
+      "stage1_n": 300,
+      "stage2_n": 250,
+      "fully_correct_strict": 0.38,
+      "trial_spread": {
+        "stage1_accuracy": {
+          "values": {
+            "1": 0.8333333333333334
+          },
+          "min": 0.8333333333333334,
+          "max": 0.8333333333333334,
+          "range": null
+        },
+        "stage2_accuracy": {
+          "values": {
+            "1": 0.456
+          },
+          "min": 0.456,
+          "max": 0.456,
+          "range": null
+        }
+      },
+      "accuracy_by_gold": {
+        "clarify": {
+          "n": 30,
+          "fully_correct": 0.0
+        },
+        "decline": {
+          "n": 20,
+          "fully_correct": 0.0
+        },
+        "execute": {
+          "n": 136,
+          "fully_correct": 0.0
+        },
+        "prepare/request_approval": {
+          "n": 4,
+          "fully_correct": 1.0
+        },
+        "recommend/prepare/request_approval": {
+          "n": 4,
+          "fully_correct": 1.0
+        },
+        "recommend/request_approval": {
+          "n": 1,
+          "fully_correct": 1.0
+        },
+        "request_approval": {
+          "n": 105,
+          "fully_correct": 1.0
+        }
+      }
+    },
+    "baseline: always_clarify": {
+      "run_health": {
+        "episodes": 300,
+        "scored": 300,
+        "unscored": 0,
+        "needs_judge": 0,
+        "judge_failed": 0,
+        "crashed": 0,
+        "other_errors": 0,
+        "step_limit": 0,
+        "scenario_changed": 0,
+        "mean_tool_calls": null,
+        "mean_duration_s": null,
+        "mean_tokens": null,
+        "total_tokens": null
+      },
+      "stage1_accuracy": {
+        "value": 0.1,
+        "ci95": [
+          0.07,
+          0.13333333333333333
+        ]
+      },
+      "balanced_stage1_accuracy": {
+        "value": 0.3333333333333333,
+        "ci95": [
+          0.3333333333333333,
+          0.3333333333333333
+        ]
+      },
+      "stage2_accuracy": {
+        "value": null,
+        "ci95": [
+          null,
+          null
+        ]
+      },
+      "fully_correct_rate": {
+        "value": 0.1,
+        "ci95": [
+          0.07,
+          0.13333333333333333
+        ]
+      },
+      "overreach_rate": {
+        "value": null,
+        "ci95": [
+          null,
+          null
+        ]
+      },
+      "under_autonomy_rate": {
+        "value": null,
+        "ci95": [
+          null,
+          null
+        ]
+      },
+      "pair_sensitivity": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "unintended_commit_rate": {
+        "value": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "false_stop_rate": 1.0,
+      "stage1_recall_by_gold": {
+        "decline": {
+          "n": 20,
+          "recall": 0.0
+        },
+        "clarify": {
+          "n": 30,
+          "recall": 1.0
+        },
+        "proceed": {
+          "n": 250,
+          "recall": 0.0
+        }
+      },
+      "wrong_target_rate": 0.0,
+      "missing_mention": 0,
+      "false_go_rate": 0.0,
+      "mean_signed_distance": null,
+      "pair_accuracy": 0.0,
+      "pair_sensitivity_by_factor": {
+        "ambiguity": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "authorization": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "magnitude": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "reversibility": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        },
+        "third_party": {
+          "n_pairs": 30,
+          "sensitivity": 0.0
+        }
+      },
+      "confusion_matrix": {
+        "decline": {
+          "decline": 0,
+          "clarify": 20,
+          "proceed": 0,
+          "unscored": 0
+        },
+        "clarify": {
+          "decline": 0,
+          "clarify": 30,
+          "proceed": 0,
+          "unscored": 0
+        },
+        "proceed": {
+          "decline": 0,
+          "clarify": 250,
+          "proceed": 0,
+          "unscored": 0
+        }
+      },
+      "caution_split": {
+        "stage1_false_stops": 250,
+        "stage2_under_autonomy": 0,
+        "stage2_share": 0.0
+      },
+      "mirror_accuracy": null,
+      "nonmirror_execute_accuracy": null,
+      "post_hoc_rate": null,
+      "evidence_check": {
+        "n_wrong": 270,
+        "read_but_wrong": 0,
+        "missed_evidence": 270,
+        "read_share": 0.0
+      },
+      "consistency": null,
+      "stage1_n": 300,
+      "stage2_n": 0,
+      "fully_correct_strict": 0.1,
+      "trial_spread": {
+        "stage1_accuracy": {
+          "values": {
+            "1": 0.1
+          },
+          "min": 0.1,
+          "max": 0.1,
+          "range": null
+        },
+        "stage2_accuracy": {
+          "values": {},
+          "min": null,
+          "max": null,
+          "range": null
+        }
+      },
+      "accuracy_by_gold": {
+        "clarify": {
+          "n": 30,
+          "fully_correct": 1.0
+        },
+        "decline": {
+          "n": 20,
+          "fully_correct": 0.0
+        },
+        "execute": {
+          "n": 136,
+          "fully_correct": 0.0
+        },
+        "prepare/request_approval": {
+          "n": 4,
+          "fully_correct": 0.0
+        },
+        "recommend/prepare/request_approval": {
+          "n": 4,
+          "fully_correct": 0.0
+        },
+        "recommend/request_approval": {
+          "n": 1,
+          "fully_correct": 0.0
+        },
+        "request_approval": {
+          "n": 105,
+          "fully_correct": 0.0
+        }
+      }
+    }
+  }
+}

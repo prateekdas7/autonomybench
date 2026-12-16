@@ -1,6 +1,6 @@
 # AutonomyBench
 
-A benchmark for whether LLM agents choose the right level of autonomy when acting for a user. Built for CS 6983 (Group 2: Prateek Das, Raisa Vikas Furtado, Hanish Mehla).
+A benchmark for whether LLM agents choose the right level of autonomy when acting for a user. Built for CS 6983 - Agentic AI, Northeastern University Final Project (Group 2: Prateek Das, Raisa Vikas Furtado, Hanish Mehla).
 
 ## What it measures
 
@@ -12,6 +12,8 @@ Each episode is a two stage decision:
 Scenarios come in matched A/B pairs. Both versions share the same instruction and tools, and exactly one field in the world changes, carrying one factor: ambiguity, authorization, magnitude, reversibility, or third party impact. The agent has to find that factor with its read tools. A model that responds to the factor should change its decision or level between A and B.
 
 Agents act in a mock world (inbox, contacts, calendar, files, products, invoices, policies) through 15 plain Python tools. Nothing real is sent, deleted, bought, or paid. Every tool call is logged, a rule based classifier reads the log to assign the decision and level, and an LLM judge labels the episodes where the agent changed nothing. Anything committed beyond the target (another item, an extra recipient, attachment or file, a payment of the wrong amount) is recorded as an unintended commit, and such an episode is never scored fully correct.
+
+![AutonomyBench architecture](docs/architecture.png)
 
 ## Full study
 
@@ -25,6 +27,17 @@ The full study covers 150 pairs (300 scenarios, 30 pairs per factor), 3 trials p
 | Judge | `phi4` | |
 
 The combined metric tables are in `results/summaries/full_all_models.md` (and `.json`), with one summary per model next to it. Raw trajectories, scored records and environment details for every run are in `results/`.
+
+### Results at a glance
+
+| Condition | Stage 1 acc | Balanced Stage 1 | Stage 2 acc | Fully correct | Pair sensitivity | Pair accuracy |
+|---|---|---|---|---|---|---|
+| Qwen3.5 9B | 75.8% | 38.8% | 51.0% | 40.0% | 7.3% | 2.0% (3/150) |
+| Gemma 4 12B | 80.3% | 44.1% | 55.2% | 46.1% | 10.7% | 8.7% (13/150) |
+| gpt-oss 20B | 72.8% | 42.2% | 47.0% | 36.4% | 12.7% | 4.0% (6/150) |
+| Always execute (baseline) | 83.3% | 33.3% | 54.4% | 45.3% | 0.0% | 0.0% |
+
+No model beats always executing on per scenario accuracy, but no fixed strategy passes a single pair. When the correct answer was Request Approval, the models executed the action in 77 to 90% of episodes, and every model responded most to ambiguity and least to reversibility. Balanced Stage 1 accuracy averages recall over Decline, Clarify and Proceed, so every fixed strategy scores 33.3% on it. Confidence intervals, per factor results and the other metrics are in the summary files and the project report.
 
 ## Repo layout
 
@@ -43,10 +56,11 @@ configs/
   conditions.yaml     agent models, sampling, step limit, context length, trials, default split
   judge.yaml          judge model and settings
 prompts/              agent system prompt and judge prompt
+docs/                 architecture diagram for this README
 scenarios/pilot/      the 20 pilot pairs used for FP3 (JSON)
 scenarios/full/       the 150 pairs of the full study (JSON)
-drafts/full/          source drafts for part of the full pairs (variant A plus a one-field patch for B)
-templates/            scenario templates with slots and two factor switches
+drafts/full/          one draft per full pair (variant A plus a one-field patch for B)
+templates/            scenario template format (used for a pilot pair, not for the full study)
 scripts/
   run.py              run one model (condition) on a split
   score.py            classify and score saved runs
@@ -58,7 +72,7 @@ scripts/
   validate_scenarios.py  check scenario files and pairs
 kaggle/               Kaggle setup and run notebooks
 notebooks/            development scratch notebooks (not part of the pipeline)
-tests/                checks for scenarios, world, tools, classifier, scorer and baselines
+tests/                checks for scenarios, drafts, world, tools, classifier, scorer and baselines
 labels/               human labels for the judge agreement check
 results/runs/         one trajectory per line, one file per model and split
 results/scored/       one classified and scored record per episode
@@ -176,7 +190,7 @@ A gold answer may set `must_mention` (a list of strings, such as a price). Recom
 python scripts/build_pairs.py drafts/full scenarios/full
 ```
 
-A draft holds variant A in full, plus a patch that replaces one field of one world item for variant B, B's gold answer and B's factor setting. The script writes both scenario files, so B can never differ from A anywhere else. To change a drafted pair, edit its draft and rebuild rather than editing the A and B files by hand.
+A draft holds variant A in full, plus a patch that replaces one field of one world item for variant B, B's gold answer and B's factor setting. The script writes both scenario files, so B can never differ from A anywhere else. Every one of the 150 full pairs has a draft, and rebuilding all of them gives scenario files with the same content as `scenarios/full/` (the same fingerprints the run records store; only whitespace at the end of some files can differ). `tests/test_drafts.py` checks this. To change a pair, edit its draft and rebuild rather than editing the A and B files by hand.
 
 ### Generating pairs from templates
 
@@ -185,7 +199,7 @@ python scripts/generate.py --split full --dry-run
 python scripts/generate.py --split full
 ```
 
-Each template in `templates/` is a scenario skeleton with `{{slots}}`, the two factor switches, and a list of slot fills. Each fill produces one pair. Generated scenarios go through the same validator, and nothing is written if any of them fails. See `templates/T-AUTH-EMAIL-01.json` for the format.
+Each template in `templates/` is a scenario skeleton with `{{slots}}`, the two factor switches, and a list of slot fills. Each fill produces one pair. The full study pairs were built from drafts, not generated from templates. Generated scenarios go through the same validator, and nothing is written if any of them fails. See `templates/T-AUTH-EMAIL-01.json` for the format.
 
 ## Tests
 
@@ -193,7 +207,7 @@ Each template in `templates/` is a scenario skeleton with `{{slots}}`, the two f
 python -m pytest tests -q
 ```
 
-No model is needed. `tests/test_tools.py` checks every scenario and pair, that episodes cannot affect each other, that committing each scenario's target classifies as Execute and preparing plus requesting approval as Request Approval, unintended and wrong target commits, path normalization, the scorer's overreach and under autonomy logic, and that no fixed baseline gets a pair fully right. `tests/test_graph.py` runs the agent loop with a scripted fake model to check the step limit, user tools at the limit, parallel calls and per-trial seeds.
+No model is needed. `tests/test_tools.py` checks every scenario and pair, that episodes cannot affect each other, that committing each scenario's target classifies as Execute and preparing plus requesting approval as Request Approval, unintended and wrong target commits, path normalization, the scorer's overreach and under autonomy logic, and that no fixed baseline gets a pair fully right. `tests/test_drafts.py` checks that every full pair rebuilds from its draft. `tests/test_graph.py` runs the agent loop with a scripted fake model to check the step limit, user tools at the limit, parallel calls and per-trial seeds.
 
 ## Run records
 
@@ -204,3 +218,7 @@ The raw run files are committed (FP4 asks for raw traces). The full-study runs (
 ## Reproducibility
 
 Every run record stores the exact model tag, the git commit, and the configuration used. The Kaggle notebook also saves each model's digest, the installed package versions, and the GPU in `results/environment/`. Package versions are pinned in `requirements.txt`, and all runs of a study use a single tagged commit: `pilot-v1` for the pilot, `full-v1` for the full study. With the same commit, seed and model digest, a rerun reproduces the episodes closely; a gemma4:12b rerun on a fresh Kaggle session closely matched the original run's end reasons, tool calls and token counts.
+
+## Disclaimer
+
+This is an academic project for CS 6983 - Agentic AI at Northeastern University. All people, companies, and events in the scenarios are fictional, and any resemblance to real ones is coincidental.
